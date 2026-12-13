@@ -70,7 +70,7 @@ config.rwg.neorismCompat.tooltip=Generate the Neorism Vampire Forest as a rare R
 config.rwg.aquaCompat=Aqua Acrobatics compatibility
 config.rwg.aquaCompat.tooltip=Expose RWG oceans and rivers to Aqua Acrobatics water colours, fish, coral, kelp and structures.
 
-config.rwg.biome.tooltip=Biome ID. Only applies to worlds created after the change.
+config.rwg.biome.tooltip=Biome ID. Applies after a game restart and only to worlds created afterwards.
 config.rwg.biome.iceRiver=Ice River
 config.rwg.biome.coldRiver=Cold River
 config.rwg.biome.temperateRiver=Temperate River

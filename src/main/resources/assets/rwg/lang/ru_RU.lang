@@ -51,7 +51,7 @@ config.rwg.neorismCompat.tooltip=Генерировать вампирский �
 config.rwg.aquaCompat=Совместимость с Aqua Acrobatics
 config.rwg.aquaCompat.tooltip=Передать океаны и реки RWG в Aqua Acrobatics для цвета воды, рыб, кораллов, ламинарии и структур.
 
-config.rwg.biome.tooltip=ID биома. Применяется только к мирам, созданным после изменения.
+config.rwg.biome.tooltip=ID биома. Применяется после перезапуска игры и только к мирам, созданным после изменения.
 config.rwg.biome.iceRiver=Ледяная река
 config.rwg.biome.coldRiver=Холодная река
 config.rwg.biome.temperateRiver=Умеренная река
