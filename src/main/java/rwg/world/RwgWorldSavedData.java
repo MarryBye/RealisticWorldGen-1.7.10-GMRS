@@ -7,6 +7,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraftforge.common.DimensionManager;
 
+import rwg.RWG;
 import rwg.config.ConfigRWG;
 import rwg.util.NoiseImplementation;
 
@@ -36,7 +37,10 @@ public class RwgWorldSavedData extends WorldSavedData {
         try {
             this.noiseImplementation = NoiseImplementation.valueOf(noiseImplementation);
         } catch (IllegalArgumentException e) {
-            System.out.println("RWG ERROR LOADING DATA - NOISE IS: " + this.noiseImplementation);
+            RWG.LOG.warn(
+                "RWG could not read the saved noise type '{}', keeping {}.",
+                noiseImplementation,
+                this.noiseImplementation);
         }
 
         this.biomeListVersion = nbtTagCompound.getInteger("biomeListVersion");
@@ -49,7 +53,7 @@ public class RwgWorldSavedData extends WorldSavedData {
         try {
             nbtTagCompound.setString("noiseImplementation", noiseString);
         } catch (Exception e) {
-            System.out.println("RWG ERROR SAVING DATA - NOISE IS: " + this.noiseImplementation);
+            RWG.LOG.warn("RWG could not save the noise type {}.", this.noiseImplementation, e);
         }
 
         nbtTagCompound.setInteger("biomeListVersion", biomeListVersion);
@@ -117,10 +121,10 @@ public class RwgWorldSavedData extends WorldSavedData {
             data.biomeListVersion = isNewWorld && ConfigRWG.fixedBiomeListsForNewWorlds ? BIOME_LIST_FIXED
                 : BIOME_LIST_LEGACY;
             data.markDirty();
-            System.out.println(
-                "RWG: " + (isNewWorld ? "new" : "existing")
-                    + " world, using biome list version "
-                    + data.biomeListVersion);
+            RWG.LOG.info(
+                "RWG: {} world, using biome list version {}",
+                isNewWorld ? "new" : "existing",
+                data.biomeListVersion);
         }
 
         return data.biomeListVersion;

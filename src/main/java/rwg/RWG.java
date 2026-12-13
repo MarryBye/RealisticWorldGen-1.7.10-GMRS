@@ -5,6 +5,9 @@ import net.minecraft.command.ServerCommandManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.MinecraftForge;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import com.marrybye.rwg.CommonProxy;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -39,6 +42,7 @@ public class RWG {
 
     public static final String MODID = "rwg";
     public static final String NAME = "Realistic World Gen";
+    public static final Logger LOG = LogManager.getLogger(MODID);
 
     @Instance(RWG.MODID)
     public static RWG instance;
