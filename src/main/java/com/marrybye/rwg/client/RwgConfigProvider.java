@@ -41,7 +41,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.continentSize.tooltip",
             () -> ConfigRWG.continentSize,
             value -> ConfigRWG.continentSize = value,
-            1800,
+            1200,
             400,
             8000,
             100);
@@ -51,7 +51,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.landCoverage.tooltip",
             () -> ConfigRWG.landCoverage,
             value -> ConfigRWG.landCoverage = value,
-            32,
+            36,
             5,
             90,
             1);
@@ -61,7 +61,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.islandSize.tooltip",
             () -> ConfigRWG.islandSize,
             value -> ConfigRWG.islandSize = value,
-            240,
+            120,
             0,
             2000,
             20);
@@ -71,7 +71,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.islandDistance.tooltip",
             () -> ConfigRWG.islandDistance,
             value -> ConfigRWG.islandDistance = value,
-            900,
+            480,
             200,
             6000,
             50);
@@ -81,7 +81,17 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.islandDensity.tooltip",
             () -> ConfigRWG.islandDensity,
             value -> ConfigRWG.islandDensity = value,
-            55,
+            65,
+            0,
+            100,
+            5);
+        builder.integer(
+            world,
+            "config.rwg.islandSizeVariation",
+            "config.rwg.islandSizeVariation.tooltip",
+            () -> ConfigRWG.islandSizeVariation,
+            value -> ConfigRWG.islandSizeVariation = value,
+            60,
             0,
             100,
             5);
@@ -91,7 +101,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.coastWidth.tooltip",
             () -> ConfigRWG.coastWidth,
             value -> ConfigRWG.coastWidth = value,
-            56,
+            40,
             8,
             256,
             4);
@@ -101,10 +111,20 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.oceanDepth.tooltip",
             () -> ConfigRWG.oceanDepth,
             value -> ConfigRWG.oceanDepth = value,
-            28,
+            26,
             8,
             60,
             1);
+        builder.integer(
+            world,
+            "config.rwg.oceanClimateVariation",
+            "config.rwg.oceanClimateVariation.tooltip",
+            () -> ConfigRWG.oceanClimateVariation,
+            value -> ConfigRWG.oceanClimateVariation = value,
+            25,
+            0,
+            100,
+            5);
         builder.integer(
             world,
             "config.rwg.seaLevel",

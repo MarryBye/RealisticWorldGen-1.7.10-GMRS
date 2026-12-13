@@ -26,6 +26,7 @@ public final class IslandLayer {
     private final NoiseGenerator perlin;
     private final CellNoise islandDistanceNoise;
     private final CellNoise islandHashNoise;
+    private final CellNoise islandSizeNoise;
     private final TLongFloatHashMap cache = new TLongFloatHashMap();
     private final float continentThreshold;
     private final float continentBand;
@@ -36,6 +37,7 @@ public final class IslandLayer {
         this.islandDistanceNoise = new CellNoise(seed ^ 0x6A09E667F3BCC909L, (short) 0);
         this.islandDistanceNoise.setUseDistance(true);
         this.islandHashNoise = new CellNoise(seed ^ 0x6A09E667F3BCC909L, (short) 0);
+        this.islandSizeNoise = new CellNoise(seed ^ 0xBB67AE8584CAA73BL, (short) 0);
 
         this.continentThreshold = sampleContinentThreshold();
         this.continentBand = Math.max(0.005F, ConfigRWG.coastWidth / (float) ConfigRWG.continentSize);
@@ -98,7 +100,11 @@ public final class IslandLayer {
             float hash = (islandHashNoise.noise(cellX, cellZ, 1.0D) + 1.0F) * 0.5F;
             if (hash <= ConfigRWG.islandDensity / 100.0F) {
                 float distance = islandDistanceNoise.noise(cellX, cellZ, 1.0D) * ConfigRWG.islandDistance;
-                island = (islandRadius(x, z) - distance) / islandBand;
+                float sizeHash = (islandSizeNoise.noise(cellX, cellZ, 1.0D) + 1.0F) * 0.5F;
+                float variation = ConfigRWG.islandSizeVariation / 100.0F;
+                float sizeScale = 1.0F + (sizeHash * 2.0F - 1.0F) * variation * 0.7F;
+                float radius = islandRadius(x, z) * Math.max(0.2F, sizeScale);
+                island = (radius - distance) / islandBand;
             }
         }
 

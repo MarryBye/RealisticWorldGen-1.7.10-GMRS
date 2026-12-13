@@ -37,10 +37,14 @@ config.rwg.islandDistance=Island distance
 config.rwg.islandDistance.tooltip=Average distance between small island centers in blocks.
 config.rwg.islandDensity=Island density
 config.rwg.islandDensity.tooltip=Percentage of island grid cells that actually contain an island.
+config.rwg.islandSizeVariation=Island size variation
+config.rwg.islandSizeVariation.tooltip=How much island diameters vary around the base size. 0 makes every island the same size.
 config.rwg.coastWidth=Coast width
 config.rwg.coastWidth.tooltip=Width of the beach and shallow coast band in blocks.
 config.rwg.oceanDepth=Ocean depth
 config.rwg.oceanDepth.tooltip=Depth of deep ocean below sea level in blocks.
+config.rwg.oceanClimateVariation=Ocean climate variation
+config.rwg.oceanClimateVariation.tooltip=Breaks up huge frozen or warm ocean bands into smaller patches. 0 keeps one climate per large region.
 config.rwg.seaLevel=Sea level
 config.rwg.seaLevel.tooltip=Water surface height. 63 is the vanilla sea level.
 

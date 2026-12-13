@@ -18,10 +18,14 @@ config.rwg.islandDistance=Расстояние между островами
 config.rwg.islandDistance.tooltip=Среднее расстояние между центрами малых островов в блоках.
 config.rwg.islandDensity=Плотность островов
 config.rwg.islandDensity.tooltip=Процент ячеек сетки, в которых действительно появляется остров.
+config.rwg.islandSizeVariation=Разброс размеров островов
+config.rwg.islandSizeVariation.tooltip=Насколько диаметр островов отличается от базового размера. 0 — все острова одинаковые.
 config.rwg.coastWidth=Ширина побережья
 config.rwg.coastWidth.tooltip=Ширина полосы пляжа и мелководья в блоках.
 config.rwg.oceanDepth=Глубина океана
 config.rwg.oceanDepth.tooltip=Глубина открытого океана ниже уровня моря в блоках.
+config.rwg.oceanClimateVariation=Разброс климата океанов
+config.rwg.oceanClimateVariation.tooltip=Разбивает огромные ледяные и тёплые океанские полосы на более мелкие участки. 0 — один климат на крупный регион.
 config.rwg.seaLevel=Уровень моря
 config.rwg.seaLevel.tooltip=Высота поверхности воды. 63 — ванильный уровень моря.
 

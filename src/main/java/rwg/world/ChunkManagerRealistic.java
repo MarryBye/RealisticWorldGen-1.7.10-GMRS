@@ -247,13 +247,19 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         b = b < 0f ? 0f : b >= 0.9999999f ? 0.9999999f : b;
 
         if (ConfigRWG.enableIslandWorld) {
+            float oceanClimate = b;
+            if (ConfigRWG.oceanClimateVariation > 0) {
+                float variation = biomecell.noise(par1 / 300D, par2 / 300D, 1D) * 0.5f;
+                oceanClimate += variation * (ConfigRWG.oceanClimateVariation / 100.0F);
+                oceanClimate = oceanClimate < 0f ? 0f : oceanClimate >= 0.9999999f ? 0.9999999f : oceanClimate;
+            }
             if (ocean < 0.55f) {
-                output = selectOceanBiome(b);
+                output = selectOceanBiome(oceanClimate);
                 putBiomeData(coords, output);
                 return output;
             }
             if (ocean <= 1.45f) {
-                output = selectCoastBiome(b);
+                output = selectCoastBiome(oceanClimate);
                 putBiomeData(coords, output);
                 return output;
             }
@@ -344,32 +350,34 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     }
 
     private RealisticBiomeBase selectOceanBiome(float climate) {
-        if ((wetEnabled && climate < 0.25f) || (!wetEnabled && climate < 0.33f)) {
+        // 26.4 uses five temperature bands for oceans. Keep the same proportions here instead of mapping the whole
+        // upper half to one temperate ocean, which made warm ocean effectively unreachable.
+        if (climate < 0.25f) {
             return RealisticBiomeBase.oceanIce;
         }
-        if ((wetEnabled && climate < 0.50f) || (!wetEnabled && climate < 0.66f)) {
+        if (climate < 0.50f) {
             return RealisticBiomeBase.oceanCold;
         }
-        if ((wetEnabled && climate < 0.75f) || (!wetEnabled && climate < 1.0f)) {
+        if (climate < 0.75f) {
             return RealisticBiomeBase.oceanTemperate;
         }
-        if (wetEnabled) {
+        if (wetEnabled && climate > 0.90f) {
             return RealisticBiomeBase.oceanWet;
         }
         return climate > 0.92f ? RealisticBiomeBase.oceanOasis : RealisticBiomeBase.oceanHot;
     }
 
     private RealisticBiomeBase selectCoastBiome(float climate) {
-        if ((wetEnabled && climate < 0.25f) || (!wetEnabled && climate < 0.33f)) {
+        if (climate < 0.25f) {
             return RealisticBiomeBase.coastIce;
         }
-        if ((wetEnabled && climate < 0.50f) || (!wetEnabled && climate < 0.66f)) {
+        if (climate < 0.50f) {
             return climate < 0.40f ? RealisticBiomeBase.coastColdCliff : RealisticBiomeBase.coastColdSlope;
         }
-        if ((wetEnabled && climate < 0.75f) || (!wetEnabled && climate < 1.0f)) {
+        if (climate < 0.75f) {
             return RealisticBiomeBase.coastDunes;
         }
-        if (wetEnabled) {
+        if (wetEnabled && climate > 0.90f) {
             return RealisticBiomeBase.coastMangrove;
         }
         return climate > 0.92f ? RealisticBiomeBase.coastOasis : RealisticBiomeBase.coastDunes;

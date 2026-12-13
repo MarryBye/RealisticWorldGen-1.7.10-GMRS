@@ -21,13 +21,15 @@ public class ConfigRWG {
 
     // Island and ocean world generation.
     public static boolean enableIslandWorld = true;
-    public static int continentSize = 1800;
-    public static int islandSize = 240;
-    public static int islandDistance = 900;
-    public static int islandDensity = 55;
-    public static int landCoverage = 32;
-    public static int coastWidth = 56;
-    public static int oceanDepth = 28;
+    public static int continentSize = 1200;
+    public static int islandSize = 120;
+    public static int islandDistance = 480;
+    public static int islandDensity = 65;
+    public static int islandSizeVariation = 60;
+    public static int landCoverage = 36;
+    public static int coastWidth = 40;
+    public static int oceanDepth = 26;
+    public static int oceanClimateVariation = 25;
     public static int seaLevel = 63;
     public static boolean snowfallCompat = true;
     public static boolean neorismCompat = true;
@@ -116,42 +118,56 @@ public class ConfigRWG {
             continentSize = config.getInt(
                 "Continent size",
                 "Islands",
-                1800,
+                1200,
                 400,
                 8000,
                 "Approximate width of a continent in blocks. Larger values make fewer, wider landmasses.");
             islandSize = config.getInt(
                 "Island size",
                 "Islands",
-                240,
+                120,
                 0,
                 2000,
                 "Approximate diameter of a small island in blocks. 0 disables small islands.");
             islandDistance = config.getInt(
                 "Island distance",
                 "Islands",
-                900,
+                480,
                 200,
                 6000,
                 "Average distance between small island centers in blocks. Larger values spread islands further apart.");
             islandDensity = config.getInt(
                 "Island density",
                 "Islands",
-                55,
+                65,
                 0,
                 100,
                 "Percentage of island grid cells that actually contain an island.");
+            islandSizeVariation = config.getInt(
+                "Island size variation",
+                "Islands",
+                60,
+                0,
+                100,
+                "How much island diameters vary around the base size. 0 makes every island the same size.");
             landCoverage = config.getInt(
                 "Land coverage",
                 "Islands",
-                32,
+                36,
                 5,
                 90,
                 "Approximate percentage of the world covered by continents before small islands are added.");
             coastWidth = config
-                .getInt("Coast width", "Islands", 56, 8, 256, "Width of the beach and shallow coast band in blocks.");
+                .getInt("Coast width", "Islands", 40, 8, 256, "Width of the beach and shallow coast band in blocks.");
             oceanDepth = config
-                .getInt("Ocean depth", "Islands", 28, 8, 60, "Depth of deep ocean below sea level in blocks.");
+                .getInt("Ocean depth", "Islands", 26, 8, 60, "Depth of deep ocean below sea level in blocks.");
+            oceanClimateVariation = config.getInt(
+                "Ocean climate variation",
+                "Islands",
+                25,
+                0,
+                100,
+                "Breaks up huge frozen or warm ocean bands into smaller patches. 0 keeps one climate per large region.");
             seaLevel = config
                 .getInt("Sea level", "Islands", 63, 40, 100, "Water surface height. 63 is the vanilla sea level.");
             snowfallCompat = config.getBoolean(
@@ -205,20 +221,24 @@ public class ConfigRWG {
             .set(fixedBiomeListsForNewWorlds);
         config.get("Islands", "Enable island world", true)
             .set(enableIslandWorld);
-        config.get("Islands", "Continent size", 1800)
+        config.get("Islands", "Continent size", 1200)
             .set(continentSize);
-        config.get("Islands", "Island size", 240)
+        config.get("Islands", "Island size", 120)
             .set(islandSize);
-        config.get("Islands", "Island distance", 900)
+        config.get("Islands", "Island distance", 480)
             .set(islandDistance);
-        config.get("Islands", "Island density", 55)
+        config.get("Islands", "Island density", 65)
             .set(islandDensity);
-        config.get("Islands", "Land coverage", 32)
+        config.get("Islands", "Island size variation", 60)
+            .set(islandSizeVariation);
+        config.get("Islands", "Land coverage", 36)
             .set(landCoverage);
-        config.get("Islands", "Coast width", 56)
+        config.get("Islands", "Coast width", 40)
             .set(coastWidth);
-        config.get("Islands", "Ocean depth", 28)
+        config.get("Islands", "Ocean depth", 26)
             .set(oceanDepth);
+        config.get("Islands", "Ocean climate variation", 25)
+            .set(oceanClimateVariation);
         config.get("Islands", "Sea level", 63)
             .set(seaLevel);
         config.get("Compatibility", "Snowfall compatibility", true)
