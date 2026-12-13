@@ -13,4 +13,29 @@ dependencies {
     // Optional biome providers. Only loaded when the matching mod is present.
     compileOnly rfg.deobf("curse.maven:biomes-o-plenty-220318:2499612")
     compileOnly("curse.maven:extrabiomesxl-60041:2273301")
+
+    // Dev client testing set. Prefer the freshly built sibling jars so the RWG client always tests the current
+    // working tree. If the siblings have not been built, fall back to their latest JitPack release.
+    def siblingDevJar = { String projectName ->
+        def dir = file("../${projectName}/build/libs")
+        if (!dir.isDirectory()) {
+            return null
+        }
+        def jars = dir.listFiles()
+            .findAll { it.isFile() && it.name.endsWith("-dev.jar") }
+        return jars.isEmpty() ? null : jars.max { it.lastModified() }
+    }
+    def testMods = [
+        "AquaAcrobatics-1.7.10-GMRS" : "1.0.3",
+        "Snowfall-1.7.10-GMRS"       : "1.1.0",
+        "Neorism-1.7.10-GMRS"        : "0.9.2"
+    ]
+    testMods.each { projectName, releaseVersion ->
+        def localJar = siblingDevJar(projectName)
+        if (localJar != null) {
+            runtimeOnlyNonPublishable files(localJar)
+        } else {
+            runtimeOnlyNonPublishable("com.github.MarryBye:${projectName}:${releaseVersion}:dev")
+        }
+    }
 }

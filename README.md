@@ -66,7 +66,22 @@ detected at runtime and are not required to play.
 3. The playable jar is written to `build/libs/` as `RealisticWorldGen-<version>-1.7.10-GMRS.jar`. Gradle resolves the
    dependencies from `dependencies.gradle`; assets are part of the repository, so the build downloads nothing else.
    Do not place dependency jars in `libs/`.
-4. `./gradlew runClient` starts a development client with the dependencies already on the classpath.
+4. `./gradlew runClient25` starts a development client with the dependencies already on the classpath.
+
+### Testing with the other MarryBye mods
+
+The development client automatically includes Aqua Acrobatics, Snowfall and Neorism. If their sibling repositories have
+been built, the newest local `-dev` jar of each is added to the classpath, so the client tests the current working tree.
+Build those three mods first, then start the RWG client:
+
+```bash
+cd ../AquaAcrobatics-1.7.10-GMRS && ./gradlew build
+cd ../Snowfall-1.7.10-GMRS && ./gradlew build
+cd ../Neorism-1.7.10-GMRS && ./gradlew build
+cd ../RealisticWorldGen-1.7.10-GMRS && ./gradlew runClient25
+```
+
+Without local jars the build falls back to the published JitPack releases.
 
 ## Configuration
 
