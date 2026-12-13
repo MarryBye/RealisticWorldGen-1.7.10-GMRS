@@ -353,7 +353,10 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         if ((wetEnabled && climate < 0.75f) || (!wetEnabled && climate < 1.0f)) {
             return RealisticBiomeBase.oceanTemperate;
         }
-        return wetEnabled ? RealisticBiomeBase.oceanWet : RealisticBiomeBase.oceanHot;
+        if (wetEnabled) {
+            return RealisticBiomeBase.oceanWet;
+        }
+        return climate > 0.92f ? RealisticBiomeBase.oceanOasis : RealisticBiomeBase.oceanHot;
     }
 
     private RealisticBiomeBase selectCoastBiome(float climate) {

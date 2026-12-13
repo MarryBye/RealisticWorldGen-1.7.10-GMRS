@@ -7,6 +7,8 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 
+import com.marrybye.rwg.island.IslandLayer;
+
 import rwg.biomes.realistic.RealisticBiomeBase;
 import rwg.config.ConfigRWG;
 import rwg.util.CellNoise;
@@ -31,11 +33,7 @@ public class RealisticBiomeOcean extends RealisticBiomeBase {
 
     @Override
     public float rNoise(NoiseGenerator perlin, CellNoise cell, int x, int y, float ocean, float border, float river) {
-        float depth = Math.max(1.0F, ConfigRWG.oceanDepth) * (1.0F - Math.min(1.0F, ocean));
-        float floor = ConfigRWG.seaLevel - 4.0F - depth;
-        floor += perlin.noise2(x / 70.0F, y / 70.0F) * 3.5F;
-        floor += perlin.noise2(x / 22.0F, y / 22.0F) * 1.4F;
-        return Math.max(5.0F, floor);
+        return IslandLayer.seaFloor(perlin, x, y, ocean);
     }
 
     @Override

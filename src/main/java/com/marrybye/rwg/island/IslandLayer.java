@@ -113,7 +113,7 @@ public final class IslandLayer {
         return ocean;
     }
 
-    public float getSeaFloor(int x, int z, float ocean) {
+    public static float seaFloor(NoiseGenerator perlin, int x, int z, float ocean) {
         float depth = Math.max(1.0F, ConfigRWG.oceanDepth) * (1.0F - Math.min(1.0F, ocean));
         float floor = ConfigRWG.seaLevel - 4.0F - depth;
         floor += perlin.noise2(x / 70.0F, z / 70.0F) * 3.5F;

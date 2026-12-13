@@ -41,7 +41,6 @@ import rwg.biomes.realistic.land.RealisticBiomeTestRiver;
 import rwg.biomes.realistic.land.RealisticBiomeTundraHills;
 import rwg.biomes.realistic.land.RealisticBiomeTundraPlains;
 import rwg.biomes.realistic.ocean.RealisticBiomeIslandTropical;
-import rwg.biomes.realistic.ocean.RealisticBiomeIslandTundra;
 import rwg.biomes.realistic.ocean.RealisticBiomeOcean;
 import rwg.biomes.realistic.ocean.RealisticBiomeOceanTest;
 import rwg.biomes.realistic.red.RealisticBiomeCanyon;
@@ -147,7 +146,6 @@ public class RealisticBiomeBase {
     public static RealisticBiomeBase oceanWet = new RealisticBiomeOcean(RWGBiomes.baseOceanWet);
     public static RealisticBiomeBase oceanOasis = new RealisticBiomeOcean(RWGBiomes.baseOceanOasis);
     public static RealisticBiomeBase islandTropical = new RealisticBiomeIslandTropical();
-    public static RealisticBiomeBase islandTundra = new RealisticBiomeIslandTundra();
 
     // ==============================================================================================
 
