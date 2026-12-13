@@ -39,10 +39,12 @@ public class RealisticBiomeOcean extends RealisticBiomeBase {
     @Override
     public void rReplace(Block[] blocks, byte[] metadata, int i, int j, int x, int y, int depth, World world,
         Random rand, NoiseGenerator perlin, CellNoise cell, float[] noise, float river, BiomeGenBase[] base) {
-        int surface = (int) noise[j * 16 + i];
+        // i/j are world coordinates in the RWG callback; x/y are the 0..15 column indices used by the block and
+        // height arrays. Never index those arrays with i/j: negative chunks then read negative offsets.
+        int surface = (int) noise[y * 16 + x];
         boolean deep = surface < ConfigRWG.seaLevel - ConfigRWG.oceanDepth * 0.6F;
         for (int k = 255; k >= 0; k--) {
-            int index = (j * 16 + i) * 256 + k;
+            int index = (y * 16 + x) * 256 + k;
             Block block = blocks[index];
             if (block == Blocks.air) {
                 depth = -1;
