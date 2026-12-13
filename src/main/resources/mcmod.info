@@ -1,0 +1,21 @@
+{
+	"modListVersion": 2,
+	"modList": [{
+		"modid": "${modId}",
+		"name": "${modName}",
+		"description": "Fork of Realistic World Gen for Minecraft 1.7.10 with a configurable island and ocean world type. Keeps the RWG biome and terrain generator, adds continents, islands, real oceans and coasts, and integrates Neorism, Aqua Acrobatics and Snowfall.",
+		"version": "${modVersion}",
+		"mcversion": "${minecraftVersion}",
+		"url": "https://github.com/MarryBye/RealisticWorldGen-1.7.10-GMRS",
+		"updateUrl": "",
+		"authorList": ["ted80", "marrybye"],
+		"credits": "Original Realistic World Gen by ted80 and the GTNewHorizons fork. Island and ocean layer by marrybye. Continents datapack used as design reference only; no code copied.",
+		"logoFile": "",
+		"screenshots": [],
+		"parent": "",
+		"requiredMods": ["gtnhlib", "hodgepodge", "angelica", "lwjgl3ify", "unimixins"],
+		"dependencies": [],
+		"dependants": [],
+		"useDependencyInformation": false
+	}]
+}
