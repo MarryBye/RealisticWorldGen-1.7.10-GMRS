@@ -49,7 +49,7 @@ config.rwg.snowfallCompat.tooltip=Позволить Snowfall управлять
 config.rwg.neorismCompat=Совместимость с Neorism
 config.rwg.neorismCompat.tooltip=Генерировать вампирский лес Neorism как редкий наземный биом RWG.
 config.rwg.aquaCompat=Совместимость с Aqua Acrobatics
-config.rwg.aquaCompat.tooltip=Передать океаны и реки RWG в Aqua Acrobatics для цвета воды, рыб, кораллов, ламинарии и структур.
+config.rwg.aquaCompat.tooltip=Регистрировать океаны RWG в BiomeManager.oceanBiomes, чтобы Aqua Acrobatics и другие моды считали их океанами.
 
 config.rwg.biome.tooltip=ID биома. Применяется после перезапуска игры и только к мирам, созданным после изменения.
 config.rwg.biome.iceRiver=Ледяная река

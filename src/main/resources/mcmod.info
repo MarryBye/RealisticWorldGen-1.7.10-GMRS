@@ -13,7 +13,7 @@
 		"logoFile": "",
 		"screenshots": [],
 		"parent": "",
-		"requiredMods": ["gtnhlib", "hodgepodge", "angelica", "lwjgl3ify", "unimixins"],
+		"requiredMods": ["gtnhlib", "hodgepodge", "angelica", "lwjgl3ify", "unimixins", "configui"],
 		"dependencies": [],
 		"dependants": [],
 		"useDependencyInformation": false

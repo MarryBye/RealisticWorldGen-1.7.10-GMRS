@@ -68,7 +68,7 @@ config.rwg.snowfallCompat.tooltip=Let Snowfall own absolute winter snow and ice 
 config.rwg.neorismCompat=Neorism compatibility
 config.rwg.neorismCompat.tooltip=Generate the Neorism Vampire Forest as a rare RWG land biome when Neorism is installed.
 config.rwg.aquaCompat=Aqua Acrobatics compatibility
-config.rwg.aquaCompat.tooltip=Expose RWG oceans and rivers to Aqua Acrobatics water colours, fish, coral, kelp and structures.
+config.rwg.aquaCompat.tooltip=Register RWG oceans in BiomeManager.oceanBiomes so Aqua Acrobatics and other ocean-aware mods treat them as oceans.
 
 config.rwg.biome.tooltip=Biome ID. Applies after a game restart and only to worlds created afterwards.
 config.rwg.biome.iceRiver=Ice River

@@ -168,7 +168,7 @@ public class ConfigRWG {
                 "Aqua Acrobatics compatibility",
                 "Compatibility",
                 true,
-                "Expose RWG oceans and rivers to Aqua Acrobatics water colours, fish, coral, kelp and structures.");
+                "Register RWG oceans in BiomeManager.oceanBiomes so ocean-aware mods treat them as oceans.");
 
         } catch (Exception e) {
             for (int c = 0; c < biomeIDs.length; c++) {
