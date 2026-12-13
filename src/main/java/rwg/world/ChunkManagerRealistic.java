@@ -378,7 +378,7 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     public float getNoiseAt(int x, int y) {
         float river = getRiverStrength(x, y) + 1f;
         if (river < 0.5f) {
-            return 59f;
+            return ConfigRWG.seaLevel - 4f;
         }
 
         float ocean = getOceanValue(x, y);
@@ -391,12 +391,13 @@ public class ChunkManagerRealistic extends WorldChunkManager {
 
     public float calculateRiver(int x, int y, float st, float biomeHeight) {
 
-        if (st < 0f && biomeHeight > 59f) {
+        float riverFloor = ConfigRWG.seaLevel - 4f;
+        if (st < 0f && biomeHeight > riverFloor) {
             float pX = x + (perlin.noise1(y / 240f) * 220f);
             float pY = y + (perlin.noise1(x / 240f) * 220f);
             float r = cell.border(pX / 1250D, pY / 1250D, 50D / 1300D, 1f);
             return (biomeHeight * (r + 1f))
-                + ((59f + perlin.noise2(x / 12f, y / 12f) * 2f + perlin.noise2(x / 8f, y / 8f) * 1.5f) * (-r));
+                + ((riverFloor + perlin.noise2(x / 12f, y / 12f) * 2f + perlin.noise2(x / 8f, y / 8f) * 1.5f) * (-r));
         } else {
             return biomeHeight;
         }

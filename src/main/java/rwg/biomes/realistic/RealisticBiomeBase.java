@@ -197,7 +197,7 @@ public class RealisticBiomeBase {
         int chunkX, int chunkY, int baseX, int baseY, NoiseGenerator perlin, CellNoise cell, float noise[]) {}
 
     public float rNoise(NoiseGenerator perlin, CellNoise cell, int x, int y, float ocean, float border, float river) {
-        return 63f;
+        return ConfigRWG.seaLevel;
     }
 
     public void rReplace(Block[] blocks, byte[] metadata, int i, int j, int x, int y, int depth, World world,

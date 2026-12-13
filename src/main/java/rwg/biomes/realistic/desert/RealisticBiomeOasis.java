@@ -14,6 +14,7 @@ import net.minecraft.world.gen.feature.WorldGenerator;
 
 import rwg.api.RWGBiomes;
 import rwg.biomes.realistic.RealisticBiomeBase;
+import rwg.config.ConfigRWG;
 import rwg.deco.DecoBlob;
 import rwg.deco.DecoCacti;
 import rwg.deco.DecoFlowers;
@@ -36,7 +37,7 @@ public class RealisticBiomeOasis extends RealisticBiomeBase {
 
     public RealisticBiomeOasis() {
         super(0, RWGBiomes.baseOasis, RealisticBiomeBase.coastDunes, RWGBiomes.baseRiverOasis);
-        terrain = new TerrainHilly(230f, 120f, 20f, 60f, 63f);
+        terrain = new TerrainHilly(230f, 120f, 20f, 60f, ConfigRWG.seaLevel);
         surface = new SurfaceDesertOasis(Blocks.grass, Blocks.dirt, Blocks.stone, Blocks.cobblestone, (byte) 0, 0);
         riverSurface = new SurfaceRiverOasis();
     }

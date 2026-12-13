@@ -1,5 +1,7 @@
 package rwg.terrain;
 
+import rwg.config.ConfigRWG;
+
 import rwg.util.CellNoise;
 import rwg.util.NoiseGenerator;
 
@@ -21,6 +23,6 @@ public class TerrainMarsh extends TerrainBase {
             h += perlin.noise2(x / 20f, y / 20f) + perlin.noise2(x / 5f, y / 5f);
         }
 
-        return 62f + h;
+        return ConfigRWG.seaLevel - 1f + h;
     }
 }
