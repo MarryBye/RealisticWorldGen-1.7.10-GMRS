@@ -83,6 +83,16 @@ cd ../RealisticWorldGen-1.7.10-GMRS && ./gradlew runClient25
 
 Without local jars the build falls back to the published JitPack releases.
 
+## Ocean model
+
+The fork follows the 26.4 ocean temperature split: frozen, cold, temperate and warm oceans each occupy roughly a
+quarter of the ocean climate range, with deep water where the continentalness mask is lowest. Warm oceans carry coral
+and sea pickles, temperate/cold oceans carry kelp and seagrass, and frozen oceans carry only their terrain. RWG 1.7.10
+does not generate the modern deep warm ocean because 26.4 does not use one either.
+
+Vanilla 1.7.10 itself only has Ocean, Deep Ocean and Frozen Ocean. Warm, lukewarm and cold oceans are additions from
+Aqua Acrobatics; this fork makes RWG's climate selection match those names so Aqua's water colours and features line up.
+
 ## Configuration
 
 The world type reads the same `Islands` section in `config/rwg.cfg` and the in-game config screen. The important
@@ -91,7 +101,9 @@ options are:
 - `Enable island world` - water around land; turn off for the original RWG world.
 - `Land coverage` - percentage of the world covered by continents before islands are added.
 - `Continent size` - approximate continent width in blocks.
-- `Island size`, `Island distance`, `Island density` - island diameter, spacing and how many grid cells get an island.
+- `Island size`, `Island size variation`, `Island distance`, `Island density` - island diameter, size spread, spacing
+  and how many grid cells get an island.
+- `Ocean climate variation` - breaks huge frozen or warm ocean bands into smaller patches.
 - `Coast width`, `Ocean depth`, `Sea level` - beach width, deep ocean depth and water surface height.
 
 Changing these values affects chunks generated afterwards; existing chunks keep their original terrain.
