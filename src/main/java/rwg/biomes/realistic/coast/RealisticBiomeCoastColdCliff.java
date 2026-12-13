@@ -6,7 +6,6 @@ import net.minecraft.block.Block;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 
-import rwg.api.RWGBiomes;
 import rwg.biomes.realistic.RealisticBiomeBase;
 import rwg.util.CellNoise;
 import rwg.util.NoiseGenerator;
@@ -14,7 +13,7 @@ import rwg.util.NoiseGenerator;
 public class RealisticBiomeCoastColdCliff extends RealisticBiomeBase {
 
     public RealisticBiomeCoastColdCliff() {
-        super(0, RWGBiomes.baseOceanTemperate);
+        super(0, BiomeGenBase.stoneBeach);
     }
 
     @Override

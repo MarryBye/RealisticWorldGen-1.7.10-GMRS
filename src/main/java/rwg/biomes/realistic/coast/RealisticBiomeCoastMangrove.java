@@ -8,7 +8,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.gen.feature.WorldGenerator;
 
-import rwg.api.RWGBiomes;
 import rwg.biomes.realistic.RealisticBiomeBase;
 import rwg.deco.DecoBlob;
 import rwg.deco.DecoWaterGrass;
@@ -20,7 +19,7 @@ import rwg.util.NoiseGenerator;
 public class RealisticBiomeCoastMangrove extends RealisticBiomeBase {
 
     public RealisticBiomeCoastMangrove() {
-        super(0, RWGBiomes.baseOceanOasis);
+        super(0, BiomeGenBase.beach);
     }
 
     @Override

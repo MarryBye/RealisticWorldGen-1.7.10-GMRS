@@ -7,7 +7,6 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 
-import rwg.api.RWGBiomes;
 import rwg.biomes.realistic.RealisticBiomeBase;
 import rwg.deco.DecoWaterGrass;
 import rwg.util.CellNoise;
@@ -17,7 +16,7 @@ import rwg.util.NoiseGenerator;
 public class RealisticBiomeCoastDunes extends RealisticBiomeBase {
 
     public RealisticBiomeCoastDunes() {
-        super(0, RWGBiomes.baseOceanTemperate);
+        super(0, BiomeGenBase.beach);
     }
 
     @Override
