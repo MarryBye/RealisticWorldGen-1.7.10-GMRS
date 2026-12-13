@@ -182,45 +182,49 @@ public class CellNoise {
     }
 
     public float border(double x, double z, double width, float depth) {
-        x *= 1D;
-        z *= 1D;
-
         int xInt = (x > .0 ? (int) x : (int) x - 1);
         int zInt = (z > .0 ? (int) z : (int) z - 1);
 
-        double dCandidate = 32000000.0;
-        double xCandidate = 0;
-        double zCandidate = 0;
+        double dCandidate = Double.MAX_VALUE;
+        double dNeighbour = Double.MAX_VALUE;
 
-        double dNeighbour = 32000000.0;
-        double xNeighbour = 0;
-        double zNeighbour = 0;
+        if (distanceMethod == 0) {
+            // Compare squared Euclidean distances inside the 5x5 loop and run Math.sqrt only twice at the end.
+            for (int zCur = zInt - 2; zCur <= zInt + 2; zCur++) {
+                for (int xCur = xInt - 2; xCur <= xInt + 2; xCur++) {
+                    double xPos = xCur + valueNoise2D(xCur, zCur, seed);
+                    double zPos = zCur + valueNoise2D(xCur, zCur, seedOffset);
+                    double xDist = xPos - x;
+                    double zDist = zPos - z;
+                    double distSq = xDist * xDist + zDist * zDist;
 
-        for (int zCur = zInt - 2; zCur <= zInt + 2; zCur++) {
-            for (int xCur = xInt - 2; xCur <= xInt + 2; xCur++) {
+                    if (distSq < dCandidate) {
+                        dNeighbour = dCandidate;
+                        dCandidate = distSq;
+                    } else if (distSq < dNeighbour) {
+                        dNeighbour = distSq;
+                    }
+                }
+            }
+            dCandidate = Math.sqrt(dCandidate) / SQRT_2;
+            dNeighbour = Math.sqrt(dNeighbour) / SQRT_2;
+        } else {
+            for (int zCur = zInt - 2; zCur <= zInt + 2; zCur++) {
+                for (int xCur = xInt - 2; xCur <= xInt + 2; xCur++) {
+                    double xPos = xCur + valueNoise2D(xCur, zCur, seed);
+                    double zPos = zCur + valueNoise2D(xCur, zCur, seedOffset);
+                    double dist = getDistance2D(xPos - x, zPos - z);
 
-                double xPos = xCur + valueNoise2D(xCur, zCur, seed);
-                double zPos = zCur + valueNoise2D(xCur, zCur, seedOffset);
-                double xDist = xPos - x;
-                double zDist = zPos - z;
-                // double dist = xDist * xDist + zDist * zDist;
-                double dist = getDistance2D(xPos - x, zPos - z);
-
-                if (dist < dCandidate) {
-                    dNeighbour = dCandidate;
-                    dCandidate = dist;
-
-                    /*
-                     * dNeighbour = dCandidate; xNeighbour = xCandidate; zNeighbour = zCandidate; dCandidate = dist;
-                     * xCandidate = xPos; zCandidate = zPos;
-                     */
-                } else if (dist < dNeighbour) {
-                    dNeighbour = dist;
+                    if (dist < dCandidate) {
+                        dNeighbour = dCandidate;
+                        dCandidate = dist;
+                    } else if (dist < dNeighbour) {
+                        dNeighbour = dist;
+                    }
                 }
             }
         }
 
-        // double c = getDistance2D(xNeighbour - x, zNeighbour - z) - getDistance2D(xCandidate - x, zCandidate - z);
         double c = dNeighbour - dCandidate;
         if (c < width) {
             return (((float) (c / width)) - 1f) * depth;

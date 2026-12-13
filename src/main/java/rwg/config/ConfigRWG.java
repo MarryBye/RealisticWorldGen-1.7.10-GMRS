@@ -167,7 +167,7 @@ public class ConfigRWG {
                 25,
                 0,
                 100,
-                "Breaks up huge frozen or warm ocean bands into smaller patches. 0 keeps one climate per large region.");
+                "Scales climate zone frequency from vanilla 26.4 size (0) up to 2x smaller patches (100). Shared across oceans and land.");
             seaLevel = config
                 .getInt("Sea level", "Islands", 63, 40, 100, "Water surface height. 63 is the vanilla sea level.");
             snowfallCompat = config.getBoolean(
@@ -179,12 +179,12 @@ public class ConfigRWG {
                 "Neorism compatibility",
                 "Compatibility",
                 true,
-                "Generate the Neorism Vampire Forest as a rare RWG land biome when Neorism is installed.");
+                "Generate the Neorism Vampire Forest as a cold-band RWG land biome when Neorism is installed.");
             aquaCompat = config.getBoolean(
                 "Aqua Acrobatics compatibility",
                 "Compatibility",
                 true,
-                "Register RWG oceans in BiomeManager.oceanBiomes so ocean-aware mods treat them as oceans.");
+                "Use Aqua Acrobatics 26.4 ocean biomes (warm, lukewarm, ocean, cold, frozen and deep variants) for RWG oceans.");
 
         } catch (Exception e) {
             for (int c = 0; c < biomeIDs.length; c++) {

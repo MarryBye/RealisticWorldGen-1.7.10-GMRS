@@ -1,31 +1,39 @@
-# Realistic World Gen
+# Realistic World Gen (GMRS Fork)
 
-Fork of Realistic World Gen for Minecraft 1.7.10 on the GT New Horizons stack. It keeps RWG's realistic terrain and
-biome shapes and changes the world from land with scattered water into water with continents and islands.
+Enhanced fork of [GTNewHorizons/Realistic-World-Gen](https://github.com/GTNewHorizons/Realistic-World-Gen) (originally created by **ted80**) for Minecraft 1.7.10 on the GT New Horizons stack.
+
+It preserves RWG's signature realistic mountain, valley, and biome terrain while turning the overworld from an endless land mass into coherent continents, archipelagos, and deep oceans driven by Minecraft 26.4's climate system, with an interactive world previewer and first-class compatibility across both MarryBye and popular 1.7.10 mods.
+
+## Comparison vs. Original RWG
+
+| Area | Original RWG (ted80 / GTNH) | Realistic World Gen (GMRS Fork) |
+| --- | --- | --- |
+| World layout | Endless land with narrow inland seas | True continents, archipelagos, jittered islands, beaches, and deep oceans (toggleable back to classic land mode) |
+| Climate & temperatures | Separate temperature noise; snow bleeds 9×9 onto warm biomes | Exact Minecraft 26.4 5-band climate & humidity model (`Frozen ↔ Cold ↔ Temperate ↔ Warm ↔ Hot`) shared across land, coasts, rivers, and oceans — zero abrupt hot/frozen seams |
+| Ocean floors | Unused test ocean biome | Multi-scale seabed topography (basins, underwater ridges/seamounts, hills, sandbars, rocky trenches) sized for modern ocean structures |
+| Modern ocean biomes | Generic vanilla oceans only | Native bridge to [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS) 26.4 oceans (Warm, Lukewarm, Ocean, Cold, Frozen + Deep variants) with reefs, shipwrecks, ruins, and monuments |
+| World preview & debugging | None | Built-in **Preview** screen on Create World + in-game `/rwg_preview` command with biome/temperature map, structure markers, hover inspection, and one-click teleport |
+| Worldgen features | Disabled jungles, missing ravines/temples, broken spawn search | Revived RWG jungles (warm+humid band), ravines & scattered temples/witch huts, dry-land spawn & Stronghold search, ocean-aware `areBiomesViable` |
+| Mod compatibility | Double/triple ore & event passes on modded biomes, BOP/TC/EBXL crashes, wrong `BiomeDictionary` tags | Single-pass `decoratePrimary` for modded biomes, null-safe BOP/EBXL/TC/CC support, accurate `BiomeDictionary` tags, dynamic free biome IDs, native [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS) Vampire Forest and [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS) integration |
+| Performance | Full 256-biome `mix4` sweeps per chunk, uncached Voronoi/Perlin | Active-biome tracking + single-biome fast path, zero-GC 4×4 quart climate & bilinear island caches, single-pass 5×5 island Voronoi, open-ocean decoration skip |
+| Configuration | File-only `rwg.cfg` | Full in-game configuration screen via [Config UI](https://github.com/MarryBye/ConfigUI-1.7.10-GMRS) plus Forge config file |
 
 ## Features
 
-- Continents separated by real oceans instead of RWG's previous land-only horizon.
-- Small jittered islands between continents, with their own beaches and shallow coasts.
-- Ocean floor depth, sea level, coastline width, continent size, island size, island distance, island density and land
-  coverage are configurable. `Enable island world` off restores the original RWG land world.
-- Separate ice, cold, temperate, hot and wet oceans and coasts, selected by RWG's climate noise.
-- Warm and cold water colours for RWG oceans and rivers, including the Aqua Acrobatics water-colour lookup.
-- Aqua Acrobatics can place coral, kelp, seagrass, fish, monuments and ruins in RWG oceans; warm oceans keep the warm
-  colour.
-- Neorism's Vampire Forest is added as a rare RWG land biome when Neorism is installed, with its own trees, cursed
-  ground, flowers and mobs.
-- Snowfall compatibility: when absolute winter is active, Snowfall owns the snow and ice pass and RWG does not add a
-  second, differently seeded layer. RWG snow biomes report snowfall to Snowfall and vanilla.
-- Full in-game config screen through Config UI, plus the original Forge config file.
+- **Continents, islands, and sculpted oceans**: Configurable continent width, land coverage, island diameter/variation/spacing/density, coast width, ocean depth, and sea level. Turning off `Enable island world` restores classic land-only RWG.
+- **Minecraft 26.4 climate & temperature system**: Continuous shifted double-Perlin temperature and humidity fields guarantee smooth transitions across land, coasts, rivers, and oceans, plus 26.4 open-water channels in frozen oceans and high-altitude snow peaks in cold zones.
+- **Interactive World Preview & `/rwg_preview`**: Inspect any seed before creating a world via the **Preview** button under the `RWG` world type, or open `/rwg_preview` in-game to view biomes, 26.4 temperature heatmap, and structure markers (Monuments, Shipwrecks, Ocean Ruins, Villages, Temples) with hover tooltips and one-click teleportation.
+- **Cross-mod compatibility**:
+  - [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS): RWG supplies Aqua's 8 modern 26.4 ocean biomes directly so corals, kelp, seagrass, fish, drowned, shipwrecks, ocean ruins, and deep-ocean monuments work natively.
+  - [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS): Registers the Vampire Forest in the full-size Cold/Boreal land pool with its own trees, cursed grass, mobs, and structures.
+  - [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS): Yields snow/ice ownership cleanly when Absolute Winter is enabled and delegates `getTemperatureAtHeight` so snowfall weather works properly.
+  - Third-party mods: Clean `BiomeDictionary` tags, dynamic free biome ID fallback, and single-pass decoration for Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, Et Futurum Requiem, and ChromatiCraft.
 
-The Continents datapack was used as a design reference for the continent/ocean split. No Continents code or data is
-included; its license does not permit reuse.
+The Continents datapack was used as a design reference only for continent/ocean proportions. No Continents code or data is included; its license does not permit reuse.
 
 ## Requirements
 
-Realistic World Gen runs on Minecraft 1.7.10 with Forge 10.13.4.1614 and the GT New Horizons runtime stack. Every entry
-below is mandatory: the mod does not work without it.
+Realistic World Gen runs on Minecraft 1.7.10 with Forge 10.13.4.1614 and the GT New Horizons runtime stack. Every entry below is mandatory: the mod does not work without it.
 
 | Dependency | Minimum version | Manual download |
 | --- | --- | --- |
@@ -37,11 +45,7 @@ below is mandatory: the mod does not work without it.
 | Angelica | 2.2.52 | [Modrinth](https://modrinth.com/mod/angelica) |
 | Config UI | 1.3.0 | [GitHub releases](https://github.com/MarryBye/ConfigUI-1.7.10-GMRS/releases) |
 
-lwjgl3ify provides the Java 25 runtime and UniMixins provides Mixin; neither can be skipped. Config UI is our own
-library, so download the release jar rather than adding it as a Gradle dependency.
-
-Optional integrations: Neorism, Aqua Acrobatics, Snowfall, Biomes O' Plenty, ExtrabiomesXL and Thaumcraft. They are
-detected at runtime and are not required to play.
+Optional integrations: [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS/releases), [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS/releases), [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS/releases), Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, and Et Futurum Requiem.
 
 ## Installation
 
@@ -50,65 +54,35 @@ detected at runtime and are not required to play.
 1. Download `RealisticWorldGen-<version>-1.7.10-GMRS.jar` from
    [Releases](https://github.com/MarryBye/RealisticWorldGen-1.7.10-GMRS/releases). The plain jar is the playable one;
    the `-dev` and `-sources` jars are not.
-2. Put it in the `mods/` folder of the instance.
-3. Add every dependency from the table above to the same `mods/` folder.
-4. Start the game with Forge 1.7.10 and create a world with the `RWG` world type.
+2. Put it in the `mods/` folder of your instance.
+3. Add every dependency from the Requirements table above to the same `mods/` folder.
+4. Start the game with Forge 10.13.4.1614 and choose the `RWG` world type when creating a world (or click **Preview** to inspect the seed first).
 
 ### From source
 
-1. Install JDK 25. The build pins it in `.java-version` and `gradle/gradle-daemon-jvm.properties`.
+1. Install JDK 25 (pinned in `.java-version` and `gradle/gradle-daemon-jvm.properties`).
 2. Build the mod:
 
    ```bash
    ./gradlew build
    ```
 
-3. The playable jar is written to `build/libs/` as `RealisticWorldGen-<version>-1.7.10-GMRS.jar`. Gradle resolves the
-   dependencies from `dependencies.gradle`; assets are part of the repository, so the build downloads nothing else.
-   Do not place dependency jars in `libs/`.
-4. `./gradlew runClient25` starts a development client with the dependencies already on the classpath.
-
-### Testing with the other MarryBye mods
-
-The development client automatically includes Aqua Acrobatics, Snowfall and Neorism. If their sibling repositories have
-been built, the newest local `-dev` jar of each is added to the classpath, so the client tests the current working tree.
-Build those three mods first, then start the RWG client:
-
-```bash
-cd ../AquaAcrobatics-1.7.10-GMRS && ./gradlew build
-cd ../Snowfall-1.7.10-GMRS && ./gradlew build
-cd ../Neorism-1.7.10-GMRS && ./gradlew build
-cd ../RealisticWorldGen-1.7.10-GMRS && ./gradlew runClient25
-```
-
-Without local jars the build falls back to the published JitPack releases.
-
-## Ocean model
-
-The fork follows the 26.4 ocean temperature split: frozen, cold, temperate and warm oceans each occupy roughly a
-quarter of the ocean climate range, with deep water where the continentalness mask is lowest. Warm oceans carry coral
-and sea pickles, temperate/cold oceans carry kelp and seagrass, and frozen oceans carry only their terrain. RWG 1.7.10
-does not generate the modern deep warm ocean because 26.4 does not use one either.
-
-Vanilla 1.7.10 itself only has Ocean, Deep Ocean and Frozen Ocean. Warm, lukewarm and cold oceans are additions from
-Aqua Acrobatics; this fork makes RWG's climate selection match those names so Aqua's water colours and features line up.
+3. The playable jar is written to `build/libs/` as `RealisticWorldGen-<version>-1.7.10-GMRS.jar`. Gradle resolves all dependencies from `dependencies.gradle`; do not place jars in `libs/`.
+4. `./gradlew runClient25` starts a development client with all required dependencies on the classpath.
 
 ## Configuration
 
-The world type reads the same `Islands` section in `config/rwg.cfg` and the in-game config screen. The important
-options are:
+All options are available in both `config/rwg.cfg` and the in-game Config UI screen:
 
-- `Enable island world` - water around land; turn off for the original RWG world.
-- `Land coverage` - percentage of the world covered by continents before islands are added.
-- `Continent size` - approximate continent width in blocks.
-- `Island size`, `Island size variation`, `Island distance`, `Island density` - island diameter, size spread, spacing
-  and how many grid cells get an island.
-- `Ocean climate variation` - breaks huge frozen or warm ocean bands into smaller patches.
-- `Coast width`, `Ocean depth`, `Sea level` - beach width, deep ocean depth and water surface height.
+- **Islands and oceans**: `Enable island world`, `Continent size`, `Land coverage`, `Island size`, `Island size variation`, `Island distance`, `Island density`, `Coast width`, `Ocean depth`, `Ocean climate variation`, `Sea level`.
+- **Generation**: Caves, mineshafts, villages, underground water/lava lakes, emeralds, cobblestone boulders, large Thaumcraft biomes, fixed biome lists.
+- **Compatibility**: Toggleable bridges for Snowfall, Neorism, and Aqua Acrobatics.
+- **Biome IDs**: Custom biome IDs with automatic conflict-free fallback when another mod occupies a slot.
 
-Changing these values affects chunks generated afterwards; existing chunks keep their original terrain.
+## Credits and License
 
-## License
+- **Original mod**: Realistic World Gen by **ted80**.
+- **Upstream fork**: [GTNewHorizons/Realistic-World-Gen](https://github.com/GTNewHorizons/Realistic-World-Gen) by the GT New Horizons team.
+- **GMRS Fork**: Continents/islands system, Minecraft 26.4 climate engine, seabed relief, World Preview / `/rwg_preview`, performance optimizations, Config UI screen, and cross-mod compatibility bridges by **MarryBye**.
 
-Realistic World Gen is GPL-3.0. The original RWG licence and attribution are kept in `LICENSE` and in the source
-headers. The island/ocean layer, the Config UI integration and the compatibility bridges are part of this fork.
+Licensed under **GPL-3.0**. See [LICENSE](LICENSE) and source headers for full attribution and license terms.

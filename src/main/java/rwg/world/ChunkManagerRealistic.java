@@ -1,20 +1,23 @@
 package rwg.world;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
-import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.BiomeCache;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.biome.WorldChunkManager;
+import net.minecraftforge.common.BiomeDictionary;
 
+import com.marrybye.rwg.climate.ClimateLayer;
+import com.marrybye.rwg.compat.AquaCompat;
 import com.marrybye.rwg.island.IslandLayer;
 
-import gnu.trove.map.hash.TLongObjectHashMap;
+import rwg.api.RWGBiomes;
 import rwg.biomes.realistic.RealisticBiomeBase;
+import rwg.biomes.realistic.ocean.RealisticBiomeOcean;
 import rwg.config.ConfigRWG;
 import rwg.support.Support;
 import rwg.support.Support.BiomeCategory;
@@ -24,62 +27,123 @@ import rwg.util.NoiseSelector;
 
 public class ChunkManagerRealistic extends WorldChunkManager {
 
-    private BiomeCache biomeCache;
-    private List biomesToSpawnIn;
+    public static final float DEEP_OCEAN_MAX = 0.35f;
+    public static final float SHALLOW_OCEAN_MAX = 0.62f;
+    public static final float COAST_MAX = 1.38f;
+
+    private List<BiomeGenBase> biomesToSpawnIn;
 
     private NoiseGenerator perlin;
     private CellNoise cell;
     private IslandLayer islandLayer;
+    private ClimateLayer climateLayer;
 
     private CellNoise biomecell;
 
     private ArrayList<RealisticBiomeBase> biomes_snow;
+    private ArrayList<RealisticBiomeBase> biomes_cold_snowy;
     private ArrayList<RealisticBiomeBase> biomes_cold;
+    private ArrayList<RealisticBiomeBase> biomes_temperate;
+    private ArrayList<RealisticBiomeBase> biomes_warm_dry;
     private ArrayList<RealisticBiomeBase> biomes_hot;
+    private ArrayList<RealisticBiomeBase> biomes_hot_humid;
     private ArrayList<RealisticBiomeBase> biomes_wet;
     private ArrayList<RealisticBiomeBase> biomes_small;
-    private ArrayList<RealisticBiomeBase> biomes_test;
     private int biomes_snowLength;
+    private int biomes_coldSnowyLength;
     private int biomes_coldLength;
+    private int biomes_temperateLength;
+    private int biomes_warmDryLength;
     private int biomes_hotLength;
+    private int biomes_hotHumidLength;
     private int biomes_wetLength;
     private int biomes_smallLength;
-    private int biomes_testLength;
 
-    private boolean wetEnabled;
     private boolean smallEnabled;
 
-    private float[] borderNoise;
+    private final ThreadLocal<BiomeCache> biomeDataCache = new ThreadLocal<BiomeCache>() {
+
+        @Override
+        protected BiomeCache initialValue() {
+            return new BiomeCache();
+        }
+    };
+
+    private static final class BiomeCache {
+
+        private static final int SIZE = 8192;
+        private static final int MASK = SIZE - 1;
+        final long[] keys = new long[SIZE];
+        final RealisticBiomeBase[] values = new RealisticBiomeBase[SIZE];
+
+        BiomeCache() {
+            Arrays.fill(keys, Long.MIN_VALUE);
+        }
+    }
+
+    private final ThreadLocal<float[]> climateScratch = new ThreadLocal<float[]>() {
+
+        @Override
+        protected float[] initialValue() {
+            return new float[2];
+        }
+    };
 
     protected ChunkManagerRealistic() {
-        this.biomeCache = new BiomeCache(this);
-        this.biomesToSpawnIn = new ArrayList();
-        borderNoise = new float[256];
+        this.biomesToSpawnIn = new ArrayList<BiomeGenBase>();
+        if (RWGBiomes.baseTemperateForest != null) this.biomesToSpawnIn.add(RWGBiomes.baseTemperateForest);
+        if (RWGBiomes.baseColdForest != null) this.biomesToSpawnIn.add(RWGBiomes.baseColdForest);
+        if (RWGBiomes.baseColdPlains != null) this.biomesToSpawnIn.add(RWGBiomes.baseColdPlains);
+        if (RWGBiomes.baseHotPlains != null) this.biomesToSpawnIn.add(RWGBiomes.baseHotPlains);
+        if (RWGBiomes.baseHotForest != null) this.biomesToSpawnIn.add(RWGBiomes.baseHotForest);
+        if (RWGBiomes.baseJungle != null) this.biomesToSpawnIn.add(RWGBiomes.baseJungle);
+        this.biomesToSpawnIn.add(BiomeGenBase.beach);
     }
 
     public ChunkManagerRealistic(World par1World) {
+        this(
+            par1World.getSeed(),
+            RwgWorldSavedData.getBiomeListVersion(par1World) == RwgWorldSavedData.BIOME_LIST_LEGACY);
+    }
+
+    /**
+     * World-less constructor used both by {@link #ChunkManagerRealistic(World)} and the client-side world preview tool.
+     */
+    public ChunkManagerRealistic(long seed, boolean legacy) {
         this();
-        long seed = par1World.getSeed();
 
         perlin = NoiseSelector.createNoiseGenerator(seed);
         cell = new CellNoise(seed, (short) 0);
         cell.setUseDistance(true);
         biomecell = new CellNoise(seed, (short) 0);
         islandLayer = new IslandLayer(seed, perlin);
+        climateLayer = new ClimateLayer(seed);
 
         biomes_snow = new ArrayList<RealisticBiomeBase>();
+        biomes_cold_snowy = new ArrayList<RealisticBiomeBase>();
         biomes_cold = new ArrayList<RealisticBiomeBase>();
+        biomes_temperate = new ArrayList<RealisticBiomeBase>();
+        biomes_warm_dry = new ArrayList<RealisticBiomeBase>();
         biomes_hot = new ArrayList<RealisticBiomeBase>();
+        biomes_hot_humid = new ArrayList<RealisticBiomeBase>();
         biomes_wet = new ArrayList<RealisticBiomeBase>();
         biomes_small = new ArrayList<RealisticBiomeBase>();
-        biomes_test = new ArrayList<RealisticBiomeBase>();
 
+        // Band 0 (Frozen / Snowy, temp < -0.45): always snowy and icy.
         biomes_snow.add(RealisticBiomeBase.polar);
         biomes_snow.add(RealisticBiomeBase.snowHills);
         biomes_snow.add(RealisticBiomeBase.snowRivers);
         biomes_snow.add(RealisticBiomeBase.snowLakes);
         biomes_snow.add(RealisticBiomeBase.redwoodSnow);
 
+        // Cold-to-snowy border inside the colder half of Band 1 (-0.45 <= temp < -0.32), matching 26.4 Snowy Taiga /
+        // Grove / Snowy Slopes bordering Frozen zones so winter belts are discoverable and transition smoothly.
+        biomes_cold_snowy.add(RealisticBiomeBase.snowHills);
+        biomes_cold_snowy.add(RealisticBiomeBase.redwoodSnow);
+        biomes_cold_snowy.add(RealisticBiomeBase.snowLakes);
+        biomes_cold_snowy.add(RealisticBiomeBase.taigaHills);
+
+        // Band 1 (Cold / Boreal, -0.45 <= temp < -0.15): cool taiga, tundra, redwoods (+ Neorism Vampire Forest).
         biomes_cold.add(RealisticBiomeBase.tundraHills);
         biomes_cold.add(RealisticBiomeBase.tundraPlains);
         biomes_cold.add(RealisticBiomeBase.taigaHills);
@@ -87,56 +151,87 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         biomes_cold.add(RealisticBiomeBase.redwood);
         biomes_cold.add(RealisticBiomeBase.darkRedwood);
         biomes_cold.add(RealisticBiomeBase.darkRedwoodPlains);
-        biomes_cold.add(RealisticBiomeBase.woodhills);
-        biomes_cold.add(RealisticBiomeBase.woodmountains);
 
-        biomes_cold.add(RealisticBiomeBase.woodhills);
-        biomes_cold.add(RealisticBiomeBase.woodmountains);
+        // Band 2 (Temperate, -0.15 <= temp < 0.20): lush forests, hills, and mild woodlands.
+        biomes_temperate.add(RealisticBiomeBase.woodhills);
+        biomes_temperate.add(RealisticBiomeBase.woodmountains);
+        biomes_temperate.add(RealisticBiomeBase.woodhills);
+        biomes_temperate.add(RealisticBiomeBase.woodmountains);
+        biomes_temperate.add(RealisticBiomeBase.darkRedwoodPlains);
+        biomes_temperate.add(RealisticBiomeBase.taigaPlains);
 
-        biomes_hot.add(RealisticBiomeBase.duneValleyForest);
-        biomes_hot.add(RealisticBiomeBase.savanna);
-        biomes_hot.add(RealisticBiomeBase.savannaForest);
-        biomes_hot.add(RealisticBiomeBase.savannaDunes);
-        biomes_hot.add(RealisticBiomeBase.stoneMountains);
-        biomes_hot.add(RealisticBiomeBase.stoneMountainsCactus);
-        biomes_hot.add(RealisticBiomeBase.hotForest);
-        biomes_hot.add(RealisticBiomeBase.hotRedwood);
-        biomes_hot.add(RealisticBiomeBase.canyonForest);
-        biomes_hot.add(RealisticBiomeBase.mesaPlains);
+        // Band 3 dry (Warm / Subtropical, 0.20 <= temp < 0.55, humidity < 0.10): savannas and warm forests.
+        biomes_warm_dry.add(RealisticBiomeBase.duneValleyForest);
+        biomes_warm_dry.add(RealisticBiomeBase.savanna);
+        biomes_warm_dry.add(RealisticBiomeBase.savannaForest);
+        biomes_warm_dry.add(RealisticBiomeBase.savannaDunes);
+        biomes_warm_dry.add(RealisticBiomeBase.stoneMountains);
+        biomes_warm_dry.add(RealisticBiomeBase.hotForest);
+        biomes_warm_dry.add(RealisticBiomeBase.hotRedwood);
+        biomes_warm_dry.add(RealisticBiomeBase.canyonForest);
+
+        // Band 3 wet (Warm / Humid, 0.20 <= temp < 0.55, humidity >= 0.10): revived RWG jungles + mod WET biomes.
+        biomes_wet.add(RealisticBiomeBase.rainForestHigh);
+        biomes_wet.add(RealisticBiomeBase.jungleHills);
+        biomes_wet.add(RealisticBiomeBase.jungleCanyon);
+        biomes_wet.add(RealisticBiomeBase.redwoodJungle);
+
+        // Band 4 dry (Hot / Arid, temp >= 0.55): deserts, dunes, mesas, canyons.
         biomes_hot.add(RealisticBiomeBase.desert);
         biomes_hot.add(RealisticBiomeBase.desertMountains);
         biomes_hot.add(RealisticBiomeBase.duneValley);
-        biomes_hot.add(RealisticBiomeBase.oasis);
         biomes_hot.add(RealisticBiomeBase.redDesertMountains);
-        biomes_hot.add(RealisticBiomeBase.redDesertOasis);
         biomes_hot.add(RealisticBiomeBase.canyon);
         biomes_hot.add(RealisticBiomeBase.mesa);
+        biomes_hot.add(RealisticBiomeBase.mesaPlains);
+        biomes_hot.add(RealisticBiomeBase.stoneMountainsCactus);
 
-        boolean legacy = RwgWorldSavedData.getBiomeListVersion(par1World) == RwgWorldSavedData.BIOME_LIST_LEGACY;
-        biomes_snow.addAll(Support.getBiomes(BiomeCategory.SNOW, legacy));
-        biomes_cold.addAll(Support.getBiomes(BiomeCategory.COLD, legacy));
-        biomes_hot.addAll(Support.getBiomes(BiomeCategory.HOT, legacy));
+        // Band 4 humid (Hot + high humidity >= 0.30): oases and lush desert valleys.
+        biomes_hot_humid.add(RealisticBiomeBase.oasis);
+        biomes_hot_humid.add(RealisticBiomeBase.redDesertOasis);
+        biomes_hot_humid.add(RealisticBiomeBase.savannaForest);
+
+        ArrayList<RealisticBiomeBase> supportSnow = Support.getBiomes(BiomeCategory.SNOW, legacy);
+        biomes_snow.addAll(supportSnow);
+        biomes_cold_snowy.addAll(supportSnow);
+        ArrayList<RealisticBiomeBase> supportCold = Support.getBiomes(BiomeCategory.COLD, legacy);
+        for (RealisticBiomeBase sb : supportCold) {
+            if (sb.baseBiome != null && sb.baseBiome.temperature >= 0.55f) {
+                biomes_temperate.add(sb);
+            } else {
+                biomes_cold.add(sb);
+            }
+        }
+        ArrayList<RealisticBiomeBase> supportHot = Support.getBiomes(BiomeCategory.HOT, legacy);
+        for (RealisticBiomeBase sb : supportHot) {
+            if (sb.baseBiome != null && sb.baseBiome.temperature >= 1.2f) {
+                biomes_hot.add(sb);
+            } else {
+                biomes_warm_dry.add(sb);
+            }
+        }
         biomes_wet.addAll(Support.getBiomes(BiomeCategory.WET, legacy));
         biomes_small.addAll(Support.getBiomes(BiomeCategory.SMALL, legacy));
-        biomes_test.addAll(Support.getBiomes(BiomeCategory.TEST, legacy));
 
         biomes_snowLength = biomes_snow.size();
+        biomes_coldSnowyLength = biomes_cold_snowy.size();
         biomes_coldLength = biomes_cold.size();
+        biomes_temperateLength = biomes_temperate.size();
+        biomes_warmDryLength = biomes_warm_dry.size();
         biomes_hotLength = biomes_hot.size();
+        biomes_hotHumidLength = biomes_hot_humid.size();
         biomes_wetLength = biomes_wet.size();
         biomes_smallLength = biomes_small.size();
-        biomes_testLength = biomes_test.size();
 
-        wetEnabled = false;
-        if (biomes_wetLength > 0) {
-            wetEnabled = true;
-        }
+        smallEnabled = biomes_smallLength > (legacy ? 1 : 0);
+    }
 
-        // Legacy threshold kept so existing worlds generate the same; fixed lists can hold a single small biome.
-        smallEnabled = false;
-        if (biomes_smallLength > (legacy ? 1 : 0)) {
-            smallEnabled = true;
-        }
+    public ClimateLayer getClimateLayer() {
+        return climateLayer;
+    }
+
+    public IslandLayer getIslandLayer() {
+        return islandLayer;
     }
 
     public int[] getBiomesGens(int par1, int par2, int par3, int par4) {
@@ -169,7 +264,7 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     }
 
     public float getLegacyOceanValue(int x, int y) {
-        float base = -(-0f);
+        float base = 0f;
         float sample1 = perlin.noise2(x / 1200f, y / 1200f) + base;
         float sample2 = 0f, sa = 0f, highest = 0f;
 
@@ -201,10 +296,7 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     }
 
     public boolean diff(float sample1, float sample2, float base) {
-        if ((sample1 < base && sample2 > base) || (sample1 > base && sample2 < base)) {
-            return true;
-        }
-        return false;
+        return (sample1 < base && sample2 > base) || (sample1 > base && sample2 < base);
     }
 
     public BiomeGenBase getBiomeGenAt(int par1, int par2) {
@@ -215,190 +307,173 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         return getBiomeDataAt(par1, par2, getOceanValue(par1, par2));
     }
 
-    private TLongObjectHashMap<RealisticBiomeBase> biomeDataMap = new TLongObjectHashMap<RealisticBiomeBase>();
-
     public RealisticBiomeBase getBiomeDataAt(int par1, int par2, float ocean) {
-        // return RealisticBiomeBase.woodmountains;
-
-        // return RealisticBiomeBase.hotForest; //rainForestHigh test
-
-        /*
-         * if(par1 + par2 < 0) { return RealisticBiomeBase.islandTropicalVolcano; } else { return
-         * RealisticBiomeBase.ocean; }
-         */
-
-        /*
-         * if(ocean >= 1.99f) { return RealisticBiomeBase.hotForest; } else if(ocean <= 0.01f) { return
-         * RealisticBiomeBase.ocean; } else { return RealisticBiomeBase.coastDunes; }
-         */
-
-        /*
-         * if(par1 + par2 > 0f) { return RealisticBiomeBase.savannaDunes; } else { return RealisticBiomeBase.mesa; }
-         */
-
-        long coords = ChunkCoordIntPair.chunkXZ2Int(par1, par2);
-        RealisticBiomeBase output = biomeDataMap.get(coords);
-
-        if (output != null) {
-            return output;
+        BiomeCache cache = biomeDataCache.get();
+        long coords = (((long) par1) << 32) | (par2 & 0xFFFFFFFFL);
+        int slot = ((par1 * 73856093) ^ (par2 * 19349663)) & BiomeCache.MASK;
+        if (cache.keys[slot] == coords) {
+            return cache.values[slot];
         }
 
-        float b = (biomecell.noise((par1 + 4000f) / 1200D, par2 / 1200D, 1D) * 0.5f) + 0.5f;
-        b = b < 0f ? 0f : b >= 0.9999999f ? 0.9999999f : b;
+        float[] climate = climateScratch.get();
+        climateLayer.sampleClimate(par1, par2, climate);
+        float temp = climate[0];
+        int tempBand = ClimateLayer.temperatureBand(temp);
+        int humBand = ClimateLayer.humidityBand(climate[1]);
 
+        RealisticBiomeBase output;
         if (ConfigRWG.enableIslandWorld) {
-            float oceanClimate = b;
-            if (ConfigRWG.oceanClimateVariation > 0) {
-                float variation = biomecell.noise(par1 / 300D, par2 / 300D, 1D) * 0.5f;
-                oceanClimate += variation * (ConfigRWG.oceanClimateVariation / 100.0F);
-                oceanClimate = oceanClimate < 0f ? 0f : oceanClimate >= 0.9999999f ? 0.9999999f : oceanClimate;
-            }
-            if (ocean < 0.55f) {
-                output = selectOceanBiome(oceanClimate);
-                putBiomeData(coords, output);
+            if (ocean < SHALLOW_OCEAN_MAX) {
+                boolean deep = ocean < DEEP_OCEAN_MAX;
+                output = selectOceanBiome(tempBand, deep);
+                cache.keys[slot] = coords;
+                cache.values[slot] = output;
                 return output;
             }
-            if (ocean <= 1.45f) {
-                output = selectCoastBiome(oceanClimate);
-                putBiomeData(coords, output);
+            if (ocean <= COAST_MAX) {
+                output = selectCoastBiome(tempBand, humBand);
+                cache.keys[slot] = coords;
+                cache.values[slot] = output;
                 return output;
             }
         }
 
         float s = smallEnabled ? (biomecell.noise(par1 / 140D, par2 / 140D, 1D) * 0.5f) + 0.5f : 0f;
+        RealisticBiomeBase smallCandidate = null;
         if (smallEnabled && s > 0.975f) {
             float h = (s - 0.975f) * 40f;
             h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
-            h *= biomes_smallLength;
-            output = biomes_small.get((int) (h));
-        } else if ((wetEnabled && b < 0.25f) || (!wetEnabled && b < 0.33f)) {
-            float h = (biomecell.noise(par1 / 450D, par2 / 450D, 1D) * 0.5f) + 0.5f;
-            h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
+            RealisticBiomeBase cand = biomes_small.get((int) (h * biomes_smallLength));
+            // Keep warm rare patches out of frozen polar caps so climate remains coherent.
+            if (tempBand != ClimateLayer.BAND_FROZEN || cand.baseBiome == null || cand.baseBiome.temperature < 0.45f) {
+                smallCandidate = cand;
+            }
+        }
 
-            h *= biomes_snowLength;
-            output = biomes_snow.get((int) (h));
-        } else if ((wetEnabled && b < 0.50f) || (!wetEnabled && b < 0.66f)) {
-            float h = (biomecell.noise(par1 / 450D, par2 / 450D, 1D) * 0.5f) + 0.5f;
-            h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
-
-            h *= biomes_coldLength;
-            output = biomes_cold.get((int) (h));
-        } else if ((wetEnabled && b < 0.75f) || (!wetEnabled && b < 1f)) {
-            float h = (biomecell.noise(par1 / 450D, par2 / 450D, 1D) * 0.5f) + 0.5f;
-            h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
-
-            h *= biomes_hotLength;
-            output = biomes_hot.get((int) (h));
-        } else if (wetEnabled) {
-            float h = (biomecell.noise(par1 / 450D, par2 / 450D, 1D) * 0.5f) + 0.5f;
-            h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
-
-            h *= biomes_wetLength;
-            output = biomes_wet.get((int) (h));
+        if (smallCandidate != null) {
+            output = smallCandidate;
         } else {
             float h = (biomecell.noise(par1 / 450D, par2 / 450D, 1D) * 0.5f) + 0.5f;
             h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
 
-            h *= biomes_hotLength;
-            output = biomes_hot.get((int) (h));
+            switch (tempBand) {
+                case ClimateLayer.BAND_FROZEN:
+                    output = biomes_snow.get((int) (h * biomes_snowLength));
+                    break;
+                case ClimateLayer.BAND_COLD:
+                    if (temp < -0.32f && biomes_coldSnowyLength > 0) {
+                        output = biomes_cold_snowy.get((int) (h * biomes_coldSnowyLength));
+                    } else {
+                        output = biomes_cold.get((int) (h * biomes_coldLength));
+                    }
+                    break;
+                case ClimateLayer.BAND_TEMPERATE:
+                    output = biomes_temperate.get((int) (h * biomes_temperateLength));
+                    break;
+                case ClimateLayer.BAND_WARM:
+                    if (humBand >= 3 && biomes_wetLength > 0) {
+                        output = biomes_wet.get((int) (h * biomes_wetLength));
+                    } else {
+                        output = biomes_warm_dry.get((int) (h * biomes_warmDryLength));
+                    }
+                    break;
+                default: // BAND_HOT
+                    if (humBand >= 4 && biomes_hotHumidLength > 0) {
+                        output = biomes_hot_humid.get((int) (h * biomes_hotHumidLength));
+                    } else {
+                        output = biomes_hot.get((int) (h * biomes_hotLength));
+                    }
+                    break;
+            }
         }
 
-        putBiomeData(coords, output);
+        cache.keys[slot] = coords;
+        cache.values[slot] = output;
         return output;
-
-        /*
-         * if(par1 + par2 < 0) { return RealisticBiomeBase.landTaigaFields; } else { return
-         * RealisticBiomeBase.landTaigaHills; }
-         */
-
-        /*
-         * float h = (biomecell.noise(par1 / 450D, par2 / 450D, 1D) * 0.5f) + 0.5f; h = h < 0f ? 0f : h >= 0.9999999f ?
-         * 0.9999999f : h; float temp = 0.5f + (perlin.noise2((par1 + 2000f) / 2000f, par2 / 2000f) * 1.1f); float hum =
-         * 0.5f + (perlin.noise2((par1 - 2000f) / 2000f, par2 / 2000f) * 1.1f); temp = temp > 1f ? 1f : temp < 0f ? 0f :
-         * temp; hum = hum > 1f ? 1f : hum < 0f ? 0f : hum; if((1f - temp) + hum > 1f) { hum -= temp; temp += hum; }
-         * if(temp < 0.15f) { h *= 2f; return biomes_polar[(int)(h)]; } else if(hum < 0.2f) { h *= 8f; return
-         * biomes_tundra[(int)(h)]; } else if(temp < 0.5f) { h *= 5f; return biomes_snow[(int)(h)]; } else if(temp >
-         * 0.85f && hum > 0.85f) { return RealisticBiomeBase.landRedwoodSpikes; } else { h *= 9f; return
-         * biomes_taiga[(int)(h)]; }
-         */
-
-        // int x = (int)(temp * 7f);
-        // int y = (int)(hum * 7f);
-
-        // x = x < 0 ? 0 : x > 6 ? 6 : x;
-        // y = y < 0 ? 0 : y > 6 ? 6 : y;
-
-        /*
-         * if(par1 % 100 == 0 && par2 % 100 == 0) { System.out.println(par1 + " " + par2 + " " + x + " " + y + " - " +
-         * temp + " " + hum); }
-         */
-
-        // return biomes[x * 7 + y];
-
-        /*
-         * ocean = ocean > 1f ? 1f : ocean < 0f ? 0f : ocean; if(ocean < 0.45f) { return biomeLayerOcean.getBiome(temp,
-         * hum); } else if (ocean > 0.55f) { return biomeLayerLand.getBiome(temp, hum); } else { return
-         * biomeLayerCoast.getBiome(temp, hum); }
-         */
     }
 
-    private void putBiomeData(long coords, RealisticBiomeBase output) {
-        if (biomeDataMap.size() > 4096) {
-            biomeDataMap.clear();
+    /**
+     * Exact Minecraft 26.4 {@code OverworldBiomeBuilder.OCEANS[depth][tempBand]} mapping. When Aqua Acrobatics is
+     * loaded, delegates directly to Aqua's 26.4 ocean biomes; otherwise uses RWG's own deep/shallow ocean biomes.
+     */
+    private static RealisticBiomeBase selectOceanBiome(int tempBand, boolean deep) {
+        if (AquaCompat.isActive()) {
+            return AquaCompat.getOcean(tempBand, deep);
         }
-        biomeDataMap.put(coords, output);
+        switch (tempBand) {
+            case ClimateLayer.BAND_FROZEN:
+                return deep ? RealisticBiomeBase.oceanDeepIce : RealisticBiomeBase.oceanIce;
+            case ClimateLayer.BAND_COLD:
+                return deep ? RealisticBiomeBase.oceanDeepCold : RealisticBiomeBase.oceanCold;
+            case ClimateLayer.BAND_TEMPERATE:
+                return deep ? RealisticBiomeBase.oceanDeepTemperate : RealisticBiomeBase.oceanTemperate;
+            case ClimateLayer.BAND_WARM:
+                return deep ? RealisticBiomeBase.oceanDeepWet : RealisticBiomeBase.oceanWet;
+            default: // BAND_HOT (26.4: Warm Ocean in both shallow and deep bands)
+                return RealisticBiomeBase.oceanHot;
+        }
     }
 
-    private RealisticBiomeBase selectOceanBiome(float climate) {
-        // 26.4 uses five temperature bands for oceans. Keep the same proportions here instead of mapping the whole
-        // upper half to one temperate ocean, which made warm ocean effectively unreachable.
-        if (climate < 0.25f) {
-            return RealisticBiomeBase.oceanIce;
+    /** Selects a temperature-coherent beach/coast biome matching the adjacent ocean and continent. */
+    private static RealisticBiomeBase selectCoastBiome(int tempBand, int humBand) {
+        switch (tempBand) {
+            case ClimateLayer.BAND_FROZEN:
+                return RealisticBiomeBase.coastIce;
+            case ClimateLayer.BAND_COLD:
+                return humBand <= 1 ? RealisticBiomeBase.coastColdCliff : RealisticBiomeBase.coastColdSlope;
+            case ClimateLayer.BAND_TEMPERATE:
+                return RealisticBiomeBase.coastDunes;
+            case ClimateLayer.BAND_WARM:
+                return humBand >= 3 ? RealisticBiomeBase.coastMangrove : RealisticBiomeBase.coastDunes;
+            default: // BAND_HOT
+                return humBand >= 4 ? RealisticBiomeBase.coastOasis : RealisticBiomeBase.coastDunes;
         }
-        if (climate < 0.50f) {
-            return RealisticBiomeBase.oceanCold;
-        }
-        if (climate < 0.75f) {
-            return RealisticBiomeBase.oceanTemperate;
-        }
-        if (wetEnabled && climate > 0.90f) {
-            return RealisticBiomeBase.oceanWet;
-        }
-        return climate > 0.92f ? RealisticBiomeBase.oceanOasis : RealisticBiomeBase.oceanHot;
-    }
-
-    private RealisticBiomeBase selectCoastBiome(float climate) {
-        if (climate < 0.25f) {
-            return RealisticBiomeBase.coastIce;
-        }
-        if (climate < 0.50f) {
-            return climate < 0.40f ? RealisticBiomeBase.coastColdCliff : RealisticBiomeBase.coastColdSlope;
-        }
-        if (climate < 0.75f) {
-            return RealisticBiomeBase.coastDunes;
-        }
-        if (wetEnabled && climate > 0.90f) {
-            return RealisticBiomeBase.coastMangrove;
-        }
-        return climate > 0.92f ? RealisticBiomeBase.coastOasis : RealisticBiomeBase.coastDunes;
     }
 
     public float getNoiseAt(int x, int y) {
-        float river = getRiverStrength(x, y) + 1f;
-        if (river < 0.5f) {
-            return ConfigRWG.seaLevel - 4f;
-        }
-
         float ocean = getOceanValue(x, y);
-        return getBiomeDataAt(x, y, ocean).rNoise(perlin, cell, x, y, ocean, 1f, river);
+        float riverStrength = getRiverStrength(x, y);
+        float river = riverStrength + 1f;
+        RealisticBiomeBase biome = getBiomeDataAt(x, y, ocean);
+        float h = biome.rNoise(perlin, cell, x, y, ocean, 1f, river);
+        if (!ConfigRWG.enableIslandWorld || ocean > SHALLOW_OCEAN_MAX) {
+            return calculateRiver(x, y, riverStrength, h);
+        }
+        return h;
     }
 
     public float getNoiseWithRiverOceanAt(int x, int y, float river, float ocean) {
         return getBiomeDataAt(x, y, ocean).rNoise(perlin, cell, x, y, ocean, 1f, river);
     }
 
-    public float calculateRiver(int x, int y, float st, float biomeHeight) {
+    /**
+     * Precomputes the per-column river carving factor once per {@code (x, y)} column so height blending across multiple
+     * biomes does not re-evaluate {@code CellNoise.border} for every biome weight.
+     */
+    public void computeRiverColumn(int x, int y, float st, float[] out) {
+        if (st < 0f) {
+            float pX = x + (perlin.noise1(y / 240f) * 220f);
+            float pY = y + (perlin.noise1(x / 240f) * 220f);
+            float r = cell.border(pX / 1250D, pY / 1250D, 50D / 1300D, 1f);
+            float riverFloor = ConfigRWG.seaLevel - 4f;
+            float bed = riverFloor + perlin.noise2(x / 12f, y / 12f) * 2f + perlin.noise2(x / 8f, y / 8f) * 1.5f;
+            out[0] = r;
+            out[1] = bed;
+        } else {
+            out[0] = 0f;
+            out[1] = 0f;
+        }
+    }
 
+    public float applyRiverColumn(float r, float bed, float biomeHeight) {
+        float riverFloor = ConfigRWG.seaLevel - 4f;
+        if (r < 0f && biomeHeight > riverFloor) {
+            return (biomeHeight * (r + 1f)) + (bed * (-r));
+        }
+        return biomeHeight;
+    }
+
+    public float calculateRiver(int x, int y, float st, float biomeHeight) {
         float riverFloor = ConfigRWG.seaLevel - 4f;
         if (st < 0f && biomeHeight > riverFloor) {
             float pX = x + (perlin.noise1(y / 240f) * 220f);
@@ -420,23 +495,18 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     }
 
     public boolean isBorderlessAt(int x, int y) {
-        int bx, by;
-
-        for (bx = -2; bx <= 2; bx++) {
-            for (by = -2; by <= 2; by++) {
-                borderNoise[getBiomeDataAt(x + bx * 16, y + by * 16).biomeID] += 0.04f;
+        float[] localBorder = new float[256];
+        for (int bx = -2; bx <= 2; bx++) {
+            for (int by = -2; by <= 2; by++) {
+                localBorder[getBiomeDataAt(x + bx * 16, y + by * 16).biomeID] += 0.04f;
             }
         }
-
-        by = 0;
-        for (bx = 0; bx < 256; bx++) {
-            if (borderNoise[bx] > 0.98f) {
-                by = 1;
+        for (int bx = 0; bx < 256; bx++) {
+            if (localBorder[bx] > 0.98f) {
+                return true;
             }
-            borderNoise[bx] = 0;
         }
-
-        return by == 1 ? true : false;
+        return false;
     }
 
     public List getBiomesToSpawnIn() {
@@ -448,24 +518,23 @@ public class ChunkManagerRealistic extends WorldChunkManager {
             par1ArrayOfFloat = new float[par4 * par5];
         }
 
-        int var6[] = getBiomesGens(par2, par3, par4, par5);
-
-        for (int var7 = 0; var7 < par4 * par5; ++var7) {
-            float var8 = (float) BiomeGenBase.getBiome(var6[var7])
-                .getIntRainfall() / 65536.0F;
-
-            if (var8 > 1.0F) {
-                var8 = 1.0F;
+        for (int j = 0; j < par5; j++) {
+            for (int i = 0; i < par4; i++) {
+                float var8 = (float) getBiomeGenAt(par2 + i, par3 + j).getIntRainfall() / 65536.0F;
+                if (var8 > 1.0F) {
+                    var8 = 1.0F;
+                }
+                par1ArrayOfFloat[j * par4 + i] = var8;
             }
-
-            par1ArrayOfFloat[var7] = var8;
         }
 
         return par1ArrayOfFloat;
     }
 
+    @Override
     public float getTemperatureAtHeight(float par1, int par2) {
-        return par1;
+        // Delegate to super so client weather/temperature hooks (such as Snowfall absolute winter) run cleanly.
+        return super.getTemperatureAtHeight(par1, par2);
     }
 
     public BiomeGenBase[] getBiomesForGeneration(BiomeGenBase[] par1ArrayOfBiomeGenBase, int par2, int par3, int par4,
@@ -474,10 +543,10 @@ public class ChunkManagerRealistic extends WorldChunkManager {
             par1ArrayOfBiomeGenBase = new BiomeGenBase[par4 * par5];
         }
 
-        int var7[] = getBiomesGens(par2, par3, par4, par5);
-
-        for (int var8 = 0; var8 < par4 * par5; ++var8) {
-            par1ArrayOfBiomeGenBase[var8] = BiomeGenBase.getBiome(var7[var8]);
+        for (int j = 0; j < par5; j++) {
+            for (int i = 0; i < par4; i++) {
+                par1ArrayOfBiomeGenBase[j * par4 + i] = getBiomeGenAt(par2 + i, par3 + j);
+            }
         }
 
         return par1ArrayOfBiomeGenBase;
@@ -490,20 +559,51 @@ public class ChunkManagerRealistic extends WorldChunkManager {
 
     public BiomeGenBase[] getBiomeGenAt(BiomeGenBase[] par1ArrayOfBiomeGenBase, int par2, int par3, int par4, int par5,
         boolean par6) {
-        if (par1ArrayOfBiomeGenBase == null || par1ArrayOfBiomeGenBase.length < par4 * par5) {
-            par1ArrayOfBiomeGenBase = new BiomeGenBase[par4 * par5];
-        }
-
-        int var7[] = getBiomesGens(par2, par3, par4, par5);
-
-        for (int var8 = 0; var8 < par4 * par5; ++var8) {
-            par1ArrayOfBiomeGenBase[var8] = BiomeGenBase.getBiome(var7[var8]);
-        }
-
-        return par1ArrayOfBiomeGenBase;
+        return getBiomesForGeneration(par1ArrayOfBiomeGenBase, par2, par3, par4, par5);
     }
 
-    public boolean areBiomesViable(int x, int y, int par3, List par4List) {
+    private static boolean wantsOcean(List allowed) {
+        if (allowed == null || allowed.isEmpty()) return false;
+        for (Object obj : allowed) {
+            if (obj instanceof BiomeGenBase) {
+                BiomeGenBase b = (BiomeGenBase) obj;
+                if (b == BiomeGenBase.ocean || b == BiomeGenBase.deepOcean
+                    || b == BiomeGenBase.frozenOcean
+                    || BiomeDictionary.isBiomeOfType(b, BiomeDictionary.Type.OCEAN)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOceanBiome(RealisticBiomeBase rb) {
+        if (rb instanceof RealisticBiomeOcean) return true;
+        BiomeGenBase b = rb.baseBiome;
+        return b == BiomeGenBase.ocean || b == BiomeGenBase.deepOcean
+            || b == BiomeGenBase.frozenOcean
+            || BiomeDictionary.isBiomeOfType(b, BiomeDictionary.Type.OCEAN);
+    }
+
+    public boolean areBiomesViable(int x, int y, int radius, List par4List) {
+        // Ocean-structure check (e.g. Et Futurum Ocean Monuments): allow deep/open ocean within radius.
+        if (wantsOcean(par4List)) {
+            int step = Math.max(8, radius / 2);
+            for (int dx = -radius; dx <= radius; dx += step) {
+                for (int dz = -radius; dz <= radius; dz += step) {
+                    if (!isOceanBiome(getBiomeDataAt(x + dx, y + dz))) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // Land-structure check (villages, scattered features, strongholds): verify dry land and reasonable flatness.
+        RealisticBiomeBase centerBiome = getBiomeDataAt(x, y);
+        if (isOceanBiome(centerBiome)) {
+            return false;
+        }
         float centerNoise = getNoiseAt(x, y);
         if (centerNoise < ConfigRWG.seaLevel - 1) {
             return false;
@@ -513,7 +613,7 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         float highestNoise = centerNoise;
         for (int i = -2; i <= 2; i++) {
             for (int j = -2; j <= 2; j++) {
-                if (i != 0 && j != 0) {
+                if (i != 0 || j != 0) {
                     float n = getNoiseAt(x + i * 16, y + j * 16);
                     if (n < lowestNoise) {
                         lowestNoise = n;
@@ -525,19 +625,65 @@ public class ChunkManagerRealistic extends WorldChunkManager {
             }
         }
 
-        if (highestNoise - lowestNoise < 22) {
-            return true;
-        }
-
-        return false;
+        return (highestNoise - lowestNoise) < 22f;
     }
 
-    public ChunkPosition findBiomePosition(int p_150795_1_, int p_150795_2_, int p_150795_3_, List p_150795_4_,
-        Random p_150795_5_) {
+    /**
+     * Searches within {@code radius} around {@code (centerX, centerZ)} for a matching land/biome position so new world
+     * spawns and Strongholds land on continents or islands instead of defaulting into open ocean.
+     */
+    public ChunkPosition findBiomePosition(int centerX, int centerZ, int radius, List allowedBiomes, Random rand) {
+        int step = Math.max(16, radius / 12);
+        ChunkPosition bestExact = null;
+        ChunkPosition bestLand = null;
+        int exactMatches = 0;
+        int landMatches = 0;
+
+        for (int dz = -radius; dz <= radius; dz += step) {
+            for (int dx = -radius; dx <= radius; dx += step) {
+                int wx = centerX + dx;
+                int wz = centerZ + dz;
+                float ocean = getOceanValue(wx, wz);
+                if (ConfigRWG.enableIslandWorld && ocean < COAST_MAX) {
+                    continue;
+                }
+                RealisticBiomeBase rb = getBiomeDataAt(wx, wz, ocean);
+                if (isOceanBiome(rb)) {
+                    continue;
+                }
+                BiomeGenBase b = rb.baseBiome;
+                if (allowedBiomes != null && !allowedBiomes.isEmpty() && allowedBiomes.contains(b)) {
+                    exactMatches++;
+                    if (bestExact == null || rand.nextInt(exactMatches) == 0) {
+                        bestExact = new ChunkPosition(wx, 0, wz);
+                    }
+                } else {
+                    landMatches++;
+                    if (bestLand == null || rand.nextInt(landMatches) == 0) {
+                        bestLand = new ChunkPosition(wx, 0, wz);
+                    }
+                }
+            }
+        }
+        if (bestExact != null) return bestExact;
+        if (bestLand != null) return bestLand;
+
+        // If the initial spawn radius is all ocean in an island world, expand outward to guarantee a dry-land spawn.
+        if (ConfigRWG.enableIslandWorld) {
+            for (int r = radius + 64; r <= Math.max(2048, radius * 4); r += 64) {
+                for (int angleStep = 0; angleStep < 16; angleStep++) {
+                    double angle = (angleStep * Math.PI * 2.0D) / 16.0D;
+                    int wx = centerX + (int) Math.round(Math.cos(angle) * r);
+                    int wz = centerZ + (int) Math.round(Math.sin(angle) * r);
+                    float ocean = getOceanValue(wx, wz);
+                    if (ocean >= COAST_MAX && !isOceanBiome(getBiomeDataAt(wx, wz, ocean))) {
+                        return new ChunkPosition(wx, 0, wz);
+                    }
+                }
+            }
+        }
         return null;
     }
 
-    public void cleanupCache() {
-        this.biomeCache.cleanupCache();
-    }
+    public void cleanupCache() {}
 }

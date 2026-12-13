@@ -7,10 +7,11 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 
+import com.marrybye.rwg.compat.SnowfallCompat;
+
 import rwg.api.RWGBiomes;
 import rwg.biomes.realistic.RealisticBiomeBase;
-import rwg.surface.SurfaceBase;
-import rwg.surface.SurfaceGrassland;
+import rwg.config.ConfigRWG;
 import rwg.util.CellNoise;
 import rwg.util.CliffCalculator;
 import rwg.util.NoiseGenerator;
@@ -18,12 +19,8 @@ import rwg.util.SnowheightCalculator;
 
 public class RealisticBiomeCoastIce extends RealisticBiomeBase {
 
-    private SurfaceBase surface;
-
     public RealisticBiomeCoastIce() {
-        super(0, RWGBiomes.baseSnowDesert);
-
-        surface = new SurfaceGrassland(Blocks.packed_ice, Blocks.packed_ice, Blocks.packed_ice, Blocks.ice);
+        super(0, BiomeGenBase.coldBeach, null, RWGBiomes.baseRiverIce);
     }
 
     @Override
@@ -45,21 +42,20 @@ public class RealisticBiomeCoastIce extends RealisticBiomeBase {
         }
 
         if (ocean < 1.3f) {
-            float st = (1.3f - ocean) * 20f;
-            st = st > 1f ? 1f : st;
-
             h += perlin.noise2(x / 12f, y / 12f);
             h += perlin.noise2(x / 20f, y / 20f) * 2;
         }
 
-        return 55f + h + (c * river);
+        return (ConfigRWG.seaLevel - 8f) + h + (c * river);
     }
 
     @Override
     public void rReplace(Block[] blocks, byte[] metadata, int i, int j, int x, int y, int depth, World world,
         Random rand, NoiseGenerator perlin, CellNoise cell, float[] noise, float river, BiomeGenBase[] base) {
         float c = CliffCalculator.calc(x, y, noise);
-        boolean cliff = c > 1.4f ? true : false;
+        boolean cliff = c > 1.4f;
+        boolean snowfallOwns = SnowfallCompat.isAbsoluteWinter(world);
+        int snowFloor = ConfigRWG.seaLevel - 2;
         int type = 0;
 
         for (int k = 255; k > -1; k--) {
@@ -78,9 +74,9 @@ public class RealisticBiomeCoastIce extends RealisticBiomeBase {
                         blocks[(y * 16 + x) * 256 + k] = type == 0 ? Blocks.packed_ice : Blocks.ice;
                     }
                 } else {
-                    if (depth < 5 && k > 61) {
+                    if (depth < 5 && k > snowFloor) {
                         blocks[(y * 16 + x) * 256 + k] = Blocks.snow;
-                        if (depth == 0 && k > 61 && k < 254) {
+                        if (!snowfallOwns && depth == 0 && k > snowFloor && k < 254) {
                             SnowheightCalculator.calc(x, y, k, blocks, metadata, noise);
                         }
                     } else if (depth < 3) {

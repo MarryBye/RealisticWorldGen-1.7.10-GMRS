@@ -20,8 +20,20 @@ import rwg.util.NoiseGenerator;
  */
 public class RealisticBiomeOcean extends RealisticBiomeBase {
 
+    private final boolean deepOcean;
+
     public RealisticBiomeOcean(BiomeGenBase baseBiome) {
-        super(0, baseBiome);
+        this(baseBiome, false);
+    }
+
+    public RealisticBiomeOcean(BiomeGenBase baseBiome, boolean deepOcean) {
+        // Use the ocean biome itself as riverBiome so open sea never gets overwritten by Temperate River strips.
+        super(0, baseBiome, RealisticBiomeBase.coastDunes, baseBiome);
+        this.deepOcean = deepOcean;
+    }
+
+    public boolean isDeepOcean() {
+        return deepOcean;
     }
 
     @Override
@@ -42,24 +54,39 @@ public class RealisticBiomeOcean extends RealisticBiomeBase {
         // i/j are world coordinates in the RWG callback; x/y are the 0..15 column indices used by the block and
         // height arrays. Never index those arrays with i/j: negative chunks then read negative offsets.
         int surface = (int) noise[y * 16 + x];
-        boolean deep = surface < ConfigRWG.seaLevel - ConfigRWG.oceanDepth * 0.6F;
-        for (int k = 255; k >= 0; k--) {
-            int index = (y * 16 + x) * 256 + k;
+        boolean deep = deepOcean || surface < ConfigRWG.seaLevel - ConfigRWG.oceanDepth * 0.55F;
+        // Exposed rocky outcrops on deep trenches and sharp underwater ridges.
+        float rockyPatch = perlin.noise2(i / 28.0F, j / 28.0F);
+        boolean rocky = deep && (surface < ConfigRWG.seaLevel - ConfigRWG.oceanDepth - 3 || rockyPatch > 0.42F);
+        int startY = Math.min(255, Math.max(0, surface + 1));
+        int baseIdx = (y * 16 + x) * 256;
+        for (int k = startY; k >= 0; k--) {
+            int index = baseIdx + k;
             Block block = blocks[index];
             if (block == Blocks.air) {
                 depth = -1;
             } else if (block == Blocks.stone) {
                 depth++;
                 if (depth == 0) {
-                    if (deep) {
-                        blocks[index] = rand.nextInt(4) == 0 ? Blocks.gravel : Blocks.sand;
+                    if (rocky) {
+                        blocks[index] = rand.nextInt(3) == 0 ? Blocks.gravel : Blocks.stone;
+                    } else if (deep) {
+                        blocks[index] = rockyPatch > 0.05F ? Blocks.gravel : Blocks.sand;
                     } else {
-                        blocks[index] = rand.nextInt(5) == 0 ? Blocks.clay : Blocks.sand;
+                        blocks[index] = rockyPatch > 0.32F ? Blocks.clay : Blocks.sand;
                     }
                 } else if (depth < 3) {
-                    blocks[index] = deep ? Blocks.gravel : Blocks.sand;
-                } else if (depth < 6 && rand.nextInt(4) == 0) {
-                    blocks[index] = Blocks.clay;
+                    if (rocky) {
+                        blocks[index] = Blocks.stone;
+                    } else {
+                        blocks[index] = deep ? Blocks.gravel : Blocks.sand;
+                    }
+                } else if (depth < 6) {
+                    if (!rocky && rand.nextInt(4) == 0) {
+                        blocks[index] = Blocks.clay;
+                    }
+                } else {
+                    break;
                 }
             }
         }

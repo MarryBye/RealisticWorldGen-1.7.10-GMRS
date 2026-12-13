@@ -75,12 +75,15 @@ public class PerlinNoise implements NoiseGenerator {
         // Calculate the table of psuedo-random coefficients.
         for (i = 0; i < DEFAULT_SAMPLE_SIZE; i++) p_imp[i] = i;
 
-        // generate the psuedo-random permutation table.
+        // generate the pseudo-random permutation table.
         while (--i > 0) {
             k = p_imp[i];
-            j = (int) (rand.nextLong() & DEFAULT_SAMPLE_SIZE);
+            j = (int) (rand.nextLong() & 255);
             p_imp[i] = p_imp[j];
             p_imp[j] = k;
+        }
+        for (i = 0; i < DEFAULT_SAMPLE_SIZE; i++) {
+            p_imp[i + DEFAULT_SAMPLE_SIZE] = p_imp[i];
         }
 
         initPerlin1();
@@ -143,13 +146,17 @@ public class PerlinNoise implements NoiseGenerator {
      * @param x Seed for the noise function
      * @return The noisy output
      */
+    private static int fastFloor(float v) {
+        int i = (int) v;
+        return v < i ? i - 1 : i;
+    }
+
     @java.lang.Override
     public float noise1(float x) {
-        float t = x + N;
-        t = Math.abs(t);
-        int bx0 = ((int) t) & BM;
+        int ix = fastFloor(x);
+        int bx0 = ix & BM;
         int bx1 = (bx0 + 1) & BM;
-        float rx0 = t - (int) t;
+        float rx0 = x - ix;
         float rx1 = rx0 - 1;
 
         float sx = sCurve(rx0);
@@ -161,7 +168,7 @@ public class PerlinNoise implements NoiseGenerator {
     }
 
     /**
-     * Create noise in a 2D space using the orignal perlin noise algorithm.
+     * Create noise in a 2D space using the original perlin noise algorithm.
      *
      * @param x The X coordinate of the location to sample
      * @param y The Y coordinate of the location to sample
@@ -169,18 +176,16 @@ public class PerlinNoise implements NoiseGenerator {
      */
     @java.lang.Override
     public float noise2(float x, float y) {
-        float t = x + N;
-        t = Math.abs(t);
-        int bx0 = ((int) t) & BM;
+        int ix = fastFloor(x);
+        int bx0 = ix & BM;
         int bx1 = (bx0 + 1) & BM;
-        float rx0 = t - (int) t;
+        float rx0 = x - ix;
         float rx1 = rx0 - 1;
 
-        t = y + N;
-        t = Math.abs(t);
-        int by0 = ((int) t) & BM;
+        int iy = fastFloor(y);
+        int by0 = iy & BM;
         int by1 = (by0 + 1) & BM;
-        float ry0 = t - (int) t;
+        float ry0 = y - iy;
         float ry1 = ry0 - 1;
 
         int i = p[bx0];
@@ -215,25 +220,22 @@ public class PerlinNoise implements NoiseGenerator {
      */
     @java.lang.Override
     public float noise3(float x, float y, float z) {
-        float t = x + (float) N;
-        t = Math.abs(t);
-        int bx0 = ((int) t) & BM;
+        int ix = fastFloor(x);
+        int bx0 = ix & BM;
         int bx1 = (bx0 + 1) & BM;
-        float rx0 = (float) (t - (int) t);
+        float rx0 = x - ix;
         float rx1 = rx0 - 1;
 
-        t = y + (float) N;
-        t = Math.abs(t);
-        int by0 = ((int) t) & BM;
+        int iy = fastFloor(y);
+        int by0 = iy & BM;
         int by1 = (by0 + 1) & BM;
-        float ry0 = (float) (t - (int) t);
+        float ry0 = y - iy;
         float ry1 = ry0 - 1;
 
-        t = z + (float) N;
-        t = Math.abs(t);
-        int bz0 = ((int) t) & BM;
+        int iz = fastFloor(z);
+        int bz0 = iz & BM;
         int bz1 = (bz0 + 1) & BM;
-        float rz0 = (float) (t - (int) t);
+        float rz0 = z - iz;
         float rz1 = rz0 - 1;
 
         int i = p[bx0];
@@ -244,7 +246,7 @@ public class PerlinNoise implements NoiseGenerator {
         int b01 = p[i + by1];
         int b11 = p[j + by1];
 
-        t = sCurve(rx0);
+        float t = sCurve(rx0);
         float sy = sCurve(ry0);
         float sz = sCurve(rz0);
 

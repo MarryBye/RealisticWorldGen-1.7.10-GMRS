@@ -40,8 +40,8 @@ public class RWGBiomes {
      */
     public static BiomeGenBase[] getAllBaseBiomes() {
         return new BiomeGenBase[] { baseRiverIce, baseRiverCold, baseRiverTemperate, baseRiverHot, baseRiverWet,
-            baseRiverOasis, baseOceanIce, baseOceanCold, baseOceanTemperate, baseOceanHot, baseOceanWet, baseSnowDesert,
-            baseSnowForest, baseColdPlains, baseColdForest, baseHotPlains, baseHotForest, baseHotDesert, basePlains,
-            baseTropicalIsland, baseRedwood, baseJungle, baseOasis };
+            baseRiverOasis, baseOceanIce, baseOceanCold, baseOceanTemperate, baseOceanHot, baseOceanWet, baseOceanOasis,
+            baseSnowDesert, baseSnowForest, baseColdPlains, baseColdForest, baseHotPlains, baseHotForest, baseHotDesert,
+            basePlains, baseTropicalIsland, baseRedwood, baseJungle, baseOasis, baseTemperateForest };
     }
 }

@@ -24,7 +24,7 @@ public class RealisticBiomeHighRainforest extends RealisticBiomeBase {
     private SurfaceBase surface;
 
     public RealisticBiomeHighRainforest() {
-        super(0, RWGBiomes.baseJungle);
+        super(0, RWGBiomes.baseJungle, RealisticBiomeBase.coastMangrove, RWGBiomes.baseRiverWet);
 
         terrain = new TerrainHighland(0f, 140f, 68f, 200f);
         surface = new SurfaceGrassland(Blocks.grass, Blocks.dirt, Blocks.stone, Blocks.cobblestone);
@@ -40,8 +40,8 @@ public class RealisticBiomeHighRainforest extends RealisticBiomeBase {
             WorldGenerator worldgenerator = new DecoJungleFat(
                 Blocks.log,
                 3,
-                Blocks.sponge,
-                7,
+                Blocks.leaves,
+                3,
                 15 + rand.nextInt(15),
                 4 + rand.nextInt(2),
                 14f,

@@ -4,13 +4,13 @@ import net.minecraft.command.ICommandManager;
 import net.minecraft.command.ServerCommandManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.WorldEvent;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.marrybye.rwg.CommonProxy;
 
-import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
 import cpw.mods.fml.common.Mod.Instance;
@@ -19,14 +19,16 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import rwg.biomes.base.BaseBiomes;
 import rwg.commands.RwgBiomeListsCommand;
 import rwg.commands.RwgBugInfoCommand;
 import rwg.commands.RwgNoiseCommand;
+import rwg.commands.RwgPreviewCommand;
 import rwg.config.ConfigRWG;
 import rwg.data.VillageMaterials;
-import rwg.handlers.LoginHandler;
 import rwg.support.Support;
+import rwg.world.RwgWorldSavedData;
 import rwg.world.WorldTypeRealistic;
 
 @Mod(
@@ -37,7 +39,7 @@ import rwg.world.WorldTypeRealistic;
     guiFactory = "com.marrybye.rwg.client.RwgConfigScreenFactory",
     dependencies = "required-after:gtnhlib@[0.12.17,);required-after:unimixins;required-after:hodgepodge@[2.8.23,);"
         + "required-after:angelica@[2.2.52,);required-after:lwjgl3ify@[3.1.1,);required-after:configui;"
-        + "after:neorism;before:aquaacrobatics;after:snowfall")
+        + "after:neorism;after:aquaacrobatics;after:snowfall")
 public class RWG {
 
     public static final String MODID = "rwg";
@@ -62,11 +64,14 @@ public class RWG {
         BaseBiomes.load();
 
         MinecraftForge.TERRAIN_GEN_BUS.register(new VillageMaterials());
+        MinecraftForge.EVENT_BUS.register(this);
+    }
 
-        FMLCommonHandler.instance()
-            .bus()
-            .register(new LoginHandler());
-        // MinecraftForge.TERRAIN_GEN_BUS.register(new TreeReplacement());
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world != null && !event.world.isRemote && event.world.provider.dimensionId == 0) {
+            RwgWorldSavedData.clearInstance();
+        }
     }
 
     @EventHandler
@@ -88,5 +93,6 @@ public class RWG {
         manager.registerCommand(new RwgNoiseCommand());
         manager.registerCommand(new RwgBugInfoCommand());
         manager.registerCommand(new RwgBiomeListsCommand());
+        manager.registerCommand(new RwgPreviewCommand());
     }
 }

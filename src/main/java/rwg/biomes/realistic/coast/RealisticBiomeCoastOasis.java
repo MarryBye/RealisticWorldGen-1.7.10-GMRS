@@ -13,6 +13,7 @@ import net.minecraft.world.gen.feature.WorldGenerator;
 
 import rwg.api.RWGBiomes;
 import rwg.biomes.realistic.RealisticBiomeBase;
+import rwg.config.ConfigRWG;
 import rwg.deco.DecoCacti;
 import rwg.deco.DecoFlowers;
 import rwg.deco.DecoGrass;
@@ -24,7 +25,8 @@ import rwg.util.NoiseGenerator;
 public class RealisticBiomeCoastOasis extends RealisticBiomeBase {
 
     public RealisticBiomeCoastOasis() {
-        super(0, RWGBiomes.baseRiverOasis);
+        // Use vanilla beach as baseBiome so ocean/beach-aware mods do not misclassify oasis coasts as rivers.
+        super(0, BiomeGenBase.beach, null, RWGBiomes.baseRiverOasis);
     }
 
     @Override
@@ -106,14 +108,11 @@ public class RealisticBiomeCoastOasis extends RealisticBiomeBase {
         }
 
         if (ocean < 1.2f) {
-            float st = (1.2f - ocean) * 20f;
-            st = st > 1f ? 1f : st;
-
             h += perlin.noise2(x / 12f, y / 12f);
             h += perlin.noise2(x / 20f, y / 20f) * 2;
         }
 
-        return 55f + h + (c * river);
+        return (ConfigRWG.seaLevel - 8f) + h + (c * river);
     }
 
     @Override
@@ -136,7 +135,7 @@ public class RealisticBiomeCoastOasis extends RealisticBiomeBase {
                         blocks[(y * 16 + x) * 256 + k] = Blocks.stone;
                     }
                 } else {
-                    if (depth < 7 && k < 65) {
+                    if (depth < 7 && k < ConfigRWG.seaLevel + 2) {
                         blocks[(y * 16 + x) * 256 + k] = Blocks.sand;
                     } else if (depth == 0) // && k > 61)
                     {

@@ -54,6 +54,11 @@ public class RealisticBiomeIslandTropical extends RealisticBiomeBase {
     }
 
     @Override
+    public boolean hasCustomMapGen() {
+        return true;
+    }
+
+    @Override
     public void rMapGen(Block[] blocks, byte[] metadata, World world, ChunkManagerRealistic cmr, Random mapRand,
         int baseX, int baseY, int chunkX, int chunkY, NoiseGenerator perlin, CellNoise cell, float noise[]) {
         if (baseX % 4 == 0 && baseY % 4 == 0 && mapRand.nextInt(6) == 0) {

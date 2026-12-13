@@ -1,7 +1,5 @@
 package rwg.biomes.base;
 
-import net.minecraft.entity.passive.EntityOcelot;
-import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.world.biome.BiomeGenBase;
 
 public class BaseBiomeOcean extends BiomeGenBase {
@@ -9,34 +7,34 @@ public class BaseBiomeOcean extends BiomeGenBase {
     public BaseBiomeOcean(int id, int subID, String bn) {
         super(id);
 
-        if (subID == 0) // ICE
+        // Oceans must not spawn land animals (cows, pigs, sheep, chickens, wolves, ocelots).
+        spawnableCreatureList.clear();
+        setHeight(new Height(-1.0F, 0.1F));
+
+        if (subID == 0) // ICE / FROZEN
         {
-            setTemperatureRainfall(0.0f, 0.1f);
+            setTemperatureRainfall(0.0f, 0.5f);
             setEnableSnow();
             waterColorMultiplier = 0x3938C9;
-            spawnableCreatureList.add(new BiomeGenBase.SpawnListEntry(EntityWolf.class, 8, 4, 4));
         } else if (subID == 1) // COLD
         {
-            setTemperatureRainfall(0.5f, 0.4f);
+            setTemperatureRainfall(0.3f, 0.5f);
             waterColorMultiplier = 0x3D57D6;
-            spawnableCreatureList.add(new BiomeGenBase.SpawnListEntry(EntityWolf.class, 8, 1, 2));
         } else if (subID == 2) // TEMPERATE
         {
-            setTemperatureRainfall(0.8f, 0.6f);
+            setTemperatureRainfall(0.5f, 0.5f);
             waterColorMultiplier = 0x3F76E4;
-        } else if (subID == 3) // HOT
+        } else if (subID == 3) // HOT / WARM REEF
         {
-            setTemperatureRainfall(0.8f, 0.2f);
+            setTemperatureRainfall(1.0f, 0.5f);
             waterColorMultiplier = 0x43D5EE;
-            setDisableRain();
-        } else if (subID == 4) // WET
+        } else if (subID == 4) // WET / LUKEWARM
         {
-            setTemperatureRainfall(0.9f, 0.9f);
-            waterColorMultiplier = 0x43D5EE;
-            spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(EntityOcelot.class, 2, 1, 1));
-        } else if (subID == 5) // OASIS
+            setTemperatureRainfall(0.75f, 0.5f);
+            waterColorMultiplier = 0x45ADF2;
+        } else if (subID == 5) // OASIS / WARM REEF
         {
-            setTemperatureRainfall(0.9f, 0.9f);
+            setTemperatureRainfall(1.0f, 0.5f);
             waterColorMultiplier = 0x43D5EE;
         }
 

@@ -139,12 +139,16 @@ public class RealisticBiomeBase {
     public static RealisticBiomeBase coastOasis = new RealisticBiomeCoastOasis();
 
     // OCEAN =========================================================================================
-    public static RealisticBiomeBase oceanIce = new RealisticBiomeOcean(RWGBiomes.baseOceanIce);
-    public static RealisticBiomeBase oceanCold = new RealisticBiomeOcean(RWGBiomes.baseOceanCold);
-    public static RealisticBiomeBase oceanTemperate = new RealisticBiomeOcean(RWGBiomes.baseOceanTemperate);
-    public static RealisticBiomeBase oceanHot = new RealisticBiomeOcean(RWGBiomes.baseOceanHot);
-    public static RealisticBiomeBase oceanWet = new RealisticBiomeOcean(RWGBiomes.baseOceanWet);
-    public static RealisticBiomeBase oceanOasis = new RealisticBiomeOcean(RWGBiomes.baseOceanOasis);
+    public static RealisticBiomeBase oceanIce = new RealisticBiomeOcean(RWGBiomes.baseOceanIce, false);
+    public static RealisticBiomeBase oceanCold = new RealisticBiomeOcean(RWGBiomes.baseOceanCold, false);
+    public static RealisticBiomeBase oceanTemperate = new RealisticBiomeOcean(RWGBiomes.baseOceanTemperate, false);
+    public static RealisticBiomeBase oceanHot = new RealisticBiomeOcean(RWGBiomes.baseOceanHot, false);
+    public static RealisticBiomeBase oceanWet = new RealisticBiomeOcean(RWGBiomes.baseOceanWet, false);
+    public static RealisticBiomeBase oceanOasis = new RealisticBiomeOcean(RWGBiomes.baseOceanOasis, false);
+    public static RealisticBiomeBase oceanDeepIce = new RealisticBiomeOcean(RWGBiomes.baseOceanIce, true);
+    public static RealisticBiomeBase oceanDeepCold = new RealisticBiomeOcean(RWGBiomes.baseOceanCold, true);
+    public static RealisticBiomeBase oceanDeepTemperate = new RealisticBiomeOcean(RWGBiomes.baseOceanTemperate, true);
+    public static RealisticBiomeBase oceanDeepWet = new RealisticBiomeOcean(RWGBiomes.baseOceanWet, true);
     public static RealisticBiomeBase islandTropical = new RealisticBiomeIslandTropical();
 
     // ==============================================================================================
@@ -178,6 +182,10 @@ public class RealisticBiomeBase {
 
     public void rDecorate(World world, Random rand, int chunkX, int chunkY, NoiseGenerator perlin, CellNoise cell,
         float strength, float river) {}
+
+    public boolean hasCustomMapGen() {
+        return false;
+    }
 
     public void generateMapGen(Block[] blocks, byte[] metadata, Long seed, World world, ChunkManagerRealistic cmr,
         Random mapRand, int chunkX, int chunkY, NoiseGenerator perlin, CellNoise cell, float noise[]) {

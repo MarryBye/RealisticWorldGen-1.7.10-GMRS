@@ -97,7 +97,7 @@ public class SurfaceMountainSnow extends SurfaceBase {
                             blocks[(y * 16 + x) * 256 + k] = topBlock;
                         }
                     } else {
-                        blocks[(y * 16 + x) * 256 + k] = Blocks.grass;
+                        blocks[(y * 16 + x) * 256 + k] = topBlock;
                     }
                 } else if (depth < 6) {
                     if (cliff == 1) {
@@ -110,7 +110,7 @@ public class SurfaceMountainSnow extends SurfaceBase {
                     } else if (gravel) {
                         blocks[(y * 16 + x) * 256 + k] = Blocks.gravel;
                     } else {
-                        blocks[(y * 16 + x) * 256 + k] = Blocks.dirt;
+                        blocks[(y * 16 + x) * 256 + k] = fillerBlock;
                     }
                 }
             }

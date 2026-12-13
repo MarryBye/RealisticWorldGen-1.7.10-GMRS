@@ -19,8 +19,8 @@ public class SupportTC {
         BiomeGenBase[] b = BiomeGenBase.getBiomeGenArray();
 
         for (int i = 0; i < 256; i++) {
-            if (b[i] != null) {
-                if (b[i].biomeName == "Tainted Land") {
+            if (b[i] != null && b[i].biomeName != null) {
+                if ("Tainted Land".equals(b[i].biomeName)) {
                     Support.addBiome(
                         new RealisticBiomeSupport(
                             b[i],
@@ -30,12 +30,12 @@ public class SupportTC {
                         BiomeCategory.SMALL);
                 }
 
-                if (b[i].biomeName == "Magical Forest") {
+                if ("Magical Forest".equals(b[i].biomeName)) {
                     if (ConfigRWG.generateLargeThaumcraftBiomes) {
                         Support.addBiome(
                             new RealisticBiomeSupport(
                                 b[i],
-                                RWGBiomes.baseTemperateForest,
+                                RWGBiomes.baseRiverTemperate,
                                 new TerrainHighland(6f, 120f, 65f, 150f),
                                 new SurfaceGrassland(
                                     b[i].topBlock,

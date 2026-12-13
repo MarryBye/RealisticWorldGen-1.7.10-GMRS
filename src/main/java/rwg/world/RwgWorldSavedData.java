@@ -59,19 +59,21 @@ public class RwgWorldSavedData extends WorldSavedData {
         nbtTagCompound.setInteger("biomeListVersion", biomeListVersion);
     }
 
+    public static void clearInstance() {
+        INSTANCE = null;
+    }
+
     static void loadInstance() {
+        WorldServer world = DimensionManager.getWorld(0);
+        if (world == null) return;
+
+        MapStorage storage = world.mapStorage;
+        if (storage == null) return;
+
+        INSTANCE = (RwgWorldSavedData) storage.loadData(RwgWorldSavedData.class, DATA_NAME);
         if (INSTANCE == null) {
-            WorldServer world = DimensionManager.getWorld(0);
-            if (world == null) return;
-
-            MapStorage storage = world.mapStorage;
-            if (storage == null) return;
-
-            INSTANCE = (RwgWorldSavedData) storage.loadData(RwgWorldSavedData.class, DATA_NAME);
-            if (INSTANCE == null) {
-                INSTANCE = new RwgWorldSavedData();
-                storage.setData(DATA_NAME, INSTANCE);
-            }
+            INSTANCE = new RwgWorldSavedData();
+            storage.setData(DATA_NAME, INSTANCE);
         }
         INSTANCE.markDirty();
     }

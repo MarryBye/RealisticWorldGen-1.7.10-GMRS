@@ -7,6 +7,9 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 
+import com.marrybye.rwg.compat.SnowfallCompat;
+
+import rwg.config.ConfigRWG;
 import rwg.util.CellNoise;
 import rwg.util.NoiseGenerator;
 import rwg.util.SnowheightCalculator;
@@ -23,6 +26,8 @@ public class SurfacePolar extends SurfaceBase {
         boolean water = false;
         boolean riverPaint = false;
         boolean grass = false;
+        boolean snowfallOwns = SnowfallCompat.isAbsoluteWinter(world);
+        int snowFloor = ConfigRWG.seaLevel - 2;
 
         if (river > 0.05f && river + (perlin.noise2(i / 10f, j / 10f) * 0.1f) > 0.86f) {
             riverPaint = true;
@@ -48,11 +53,11 @@ public class SurfacePolar extends SurfaceBase {
                     }
                 } else if (depth > -1 && depth < 9) {
                     blocks[(y * 16 + x) * 256 + k] = Blocks.snow;
-                    if (depth == 0 && k > 61 && k < 254) {
+                    if (!snowfallOwns && depth == 0 && k > snowFloor && k < 254) {
                         SnowheightCalculator.calc(x, y, k, blocks, metadata, noise);
                     }
                 }
-            } else if (!water && b == Blocks.water) {
+            } else if (!water && !snowfallOwns && b == Blocks.water) {
                 blocks[(y * 16 + x) * 256 + k] = Blocks.ice;
                 water = true;
             }

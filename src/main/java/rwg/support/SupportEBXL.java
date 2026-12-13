@@ -401,8 +401,8 @@ public class SupportEBXL {
                     RWGBiomes.baseRiverIce,
                     new TerrainHilly(230f, 120f, 0f),
                     new SurfaceGrassland(
-                        BiomeManager.snowforest.get().topBlock,
-                        BiomeManager.snowforest.get().fillerBlock,
+                        BiomeManager.snowyrainforest.get().topBlock,
+                        BiomeManager.snowyrainforest.get().fillerBlock,
                         Blocks.stone,
                         Blocks.cobblestone)),
                 BiomeCategory.SNOW);

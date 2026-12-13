@@ -18,22 +18,23 @@ public class SupportCC {
         BiomeGenBase[] b = BiomeGenBase.getBiomeGenArray();
 
         for (int i = 0; i < 256; i++) {
-            if (b[i] != null) {
-                if (b[i].biomeName == "Ender Forest" || b[i].biomeName == "Rainbow Forest") {
+            if (b[i] != null && b[i].biomeName != null) {
+                if ("Ender Forest".equals(b[i].biomeName) || "Rainbow Forest".equals(b[i].biomeName)) {
                     Support.addBiome(
                         new RealisticBiomeSupport(
                             b[i],
-                            RWGBiomes.baseTemperateForest,
+                            RWGBiomes.baseRiverTemperate,
                             new TerrainHighland(6f, 120f, 65f, 150f),
                             new SurfaceGrassland(b[i].topBlock, b[i].fillerBlock, Blocks.stone, Blocks.cobblestone)),
                         BiomeCategory.HOT);
                 }
 
-                if (b[i].biomeName == "Luminous Cliffs" || b[i].biomeName == "Luminous Cliffs Shores") {
+                if ("Luminous Cliffs".equals(b[i].biomeName) || "Luminous Cliffs Shores".equals(b[i].biomeName)
+                    || "Luminous Cliffs Edge".equals(b[i].biomeName)) {
                     Support.addBiome(
                         new RealisticBiomeSupport(
                             b[i],
-                            RWGBiomes.baseOceanTemperate,
+                            RWGBiomes.baseRiverTemperate,
                             new TerrainHilly(100f, 120f, 0f),
                             new SurfaceGrassland(b[i].topBlock, b[i].fillerBlock, Blocks.stone, Blocks.cobblestone)),
                         BiomeCategory.HOT);

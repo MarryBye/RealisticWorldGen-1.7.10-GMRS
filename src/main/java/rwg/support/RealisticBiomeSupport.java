@@ -61,6 +61,18 @@ public class RealisticBiomeSupport extends RealisticBiomeBase {
         }
     }
 
+    /**
+     * Runs full decoration once when this support biome is the chunk's primary biome, avoiding both the
+     * {@code strength > 0.3f} starvation bug in smaller biome pockets and double/triple ore/event decoration.
+     */
+    public void decoratePrimary(World world, Random rand, int chunkX, int chunkY, NoiseGenerator perlin, CellNoise cell,
+        float river) {
+        customBiome.decorate(world, rand, chunkX, chunkY);
+        for (int e = 0; e < editLength; e++) {
+            edits[e].decorate(world, rand, chunkX, chunkY, perlin, cell, 1.0f, river);
+        }
+    }
+
     @Override
     public float rNoise(NoiseGenerator perlin, CellNoise cell, int x, int y, float ocean, float border, float river) {
         return terrain.generateNoise(perlin, cell, x, y, ocean, border, river);

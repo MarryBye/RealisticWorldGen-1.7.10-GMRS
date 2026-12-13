@@ -2,6 +2,8 @@ package rwg.support;
 
 import java.util.ArrayList;
 
+import com.marrybye.rwg.compat.AquaCompat;
+
 import cpw.mods.fml.common.Loader;
 import rwg.biomes.realistic.RealisticBiomeBase;
 import rwg.config.ConfigRWG;
@@ -23,6 +25,8 @@ public class Support {
     public static void init() {
         biomes = new ArrayList<RealisticBiomeSupport>();
         categories = new ArrayList<BiomeCategory>();
+
+        AquaCompat.init();
 
         if (Loader.isModLoaded("BiomesOPlenty")) {
             SupportBOP.init();
@@ -46,6 +50,9 @@ public class Support {
     }
 
     public static void addBiome(RealisticBiomeSupport b, BiomeCategory cat) {
+        if (b == null || b.customBiome == null) {
+            return;
+        }
         biomes.add(b);
         categories.add(cat);
     }

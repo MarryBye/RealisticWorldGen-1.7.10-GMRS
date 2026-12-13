@@ -42,7 +42,7 @@ public class SupportBOP {
          */
 
         // BAMBOO FOREST
-        Support.addBiome(
+        if (BOPCBiomes.bambooForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.bambooForest,
                 RWGBiomes.baseRiverWet,
@@ -56,7 +56,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // BAYOU
-        Support.addBiome(
+        if (BOPCBiomes.bayou != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.bayou,
                 RWGBiomes.baseRiverWet,
@@ -69,7 +69,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // BOG
-        Support.addBiome(
+        if (BOPCBiomes.bog != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.bog,
                 RWGBiomes.baseRiverHot,
@@ -82,7 +82,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // BOREAL FOREST
-        Support.addBiome(
+        if (BOPCBiomes.borealForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.borealForest,
                 RWGBiomes.baseRiverCold,
@@ -103,36 +103,38 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // BRUSHLAND
-        Support.addBiome(
-            new RealisticBiomeSupport(
-                BOPCBiomes.brushland,
-                RWGBiomes.baseRiverHot,
-                new TerrainGrasslandHills(90f, 180f, 13f, 100f, 38f, 260f, 71f),
-                new SurfaceGrasslandMix1(
-                    BOPCBiomes.brushland.topBlock,
-                    BOPCBiomes.brushland.fillerBlock,
-                    Blocks.sand,
-                    Blocks.stone,
-                    Blocks.cobblestone,
-                    13f,
-                    0.27f)),
-            BiomeCategory.HOT);
-        Support.addBiome(
-            new RealisticBiomeSupport(
-                BOPCBiomes.brushland,
-                RWGBiomes.baseRiverOasis,
-                new TerrainDuneValley(300f),
-                new SurfaceBase[] { new SurfaceDuneValley(
-                    BOPCBiomes.brushland.topBlock,
-                    BOPCBiomes.brushland.fillerBlock,
-                    300f,
-                    false,
-                    true), new SurfaceRiverOasis(), },
-                new EditBase[] { new EditRiverOasis() }),
-            BiomeCategory.HOT);
+        if (BOPCBiomes.brushland != null) {
+            Support.addBiome(
+                new RealisticBiomeSupport(
+                    BOPCBiomes.brushland,
+                    RWGBiomes.baseRiverHot,
+                    new TerrainGrasslandHills(90f, 180f, 13f, 100f, 38f, 260f, 71f),
+                    new SurfaceGrasslandMix1(
+                        BOPCBiomes.brushland.topBlock,
+                        BOPCBiomes.brushland.fillerBlock,
+                        Blocks.sand,
+                        Blocks.stone,
+                        Blocks.cobblestone,
+                        13f,
+                        0.27f)),
+                BiomeCategory.HOT);
+            Support.addBiome(
+                new RealisticBiomeSupport(
+                    BOPCBiomes.brushland,
+                    RWGBiomes.baseRiverOasis,
+                    new TerrainDuneValley(300f),
+                    new SurfaceBase[] { new SurfaceDuneValley(
+                        BOPCBiomes.brushland.topBlock,
+                        BOPCBiomes.brushland.fillerBlock,
+                        300f,
+                        false,
+                        true), new SurfaceRiverOasis(), },
+                    new EditBase[] { new EditRiverOasis() }),
+                BiomeCategory.HOT);
+        }
 
         // CANYON
-        Support.addBiome(
+        if (BOPCBiomes.canyon != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.canyon,
                 RWGBiomes.baseRiverHot,
@@ -141,7 +143,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // CHAPARRAL
-        Support.addBiome(
+        if (BOPCBiomes.chaparral != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.chaparral,
                 RWGBiomes.baseRiverHot,
@@ -157,14 +159,14 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // CHERRYBLOSSOM GROVE
-        Support.addBiome(
+        if (BOPCBiomes.cherryBlossomGrove != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.cherryBlossomGrove,
                 RWGBiomes.baseRiverTemperate,
                 new TerrainHighland(6f, 120f, 65f, 200f),
                 new SurfaceMountainStone(
-                    BOPCBiomes.borealForest.topBlock,
-                    BOPCBiomes.borealForest.fillerBlock,
+                    BOPCBiomes.cherryBlossomGrove.topBlock,
+                    BOPCBiomes.cherryBlossomGrove.fillerBlock,
                     true,
                     Blocks.sand,
                     0.45f,
@@ -175,14 +177,14 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // CONIFEROUS FOREST
-        Support.addBiome(
+        if (BOPCBiomes.coniferousForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.coniferousForest,
                 RWGBiomes.baseRiverCold,
                 new TerrainMountainRiver(),
                 new SurfaceMountainSnow(Blocks.grass, Blocks.dirt, false, null, 0.45f)),
             BiomeCategory.COLD);
-        Support.addBiome(
+        if (BOPCBiomes.snowyConiferousForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.snowyConiferousForest,
                 RWGBiomes.baseRiverIce,
@@ -211,7 +213,7 @@ public class SupportBOP {
          */
 
         // DEAD FOREST
-        Support.addBiome(
+        if (BOPCBiomes.deadForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.deadForest,
                 RWGBiomes.baseRiverTemperate,
@@ -224,7 +226,7 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // DEAD SWAMP
-        Support.addBiome(
+        if (BOPCBiomes.deadSwamp != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.deadSwamp,
                 RWGBiomes.baseRiverWet,
@@ -237,7 +239,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // DECIDUOUS FOREST
-        Support.addBiome(
+        if (BOPCBiomes.deciduousForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.deciduousForest,
                 RWGBiomes.baseRiverHot,
@@ -250,7 +252,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // FEN
-        Support.addBiome(
+        if (BOPCBiomes.fen != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.fen,
                 RWGBiomes.baseRiverHot,
@@ -270,7 +272,7 @@ public class SupportBOP {
          */
 
         // FROST FOREST
-        Support.addBiome(
+        if (BOPCBiomes.frostForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.frostForest,
                 RWGBiomes.baseRiverIce,
@@ -283,7 +285,7 @@ public class SupportBOP {
             BiomeCategory.SNOW);
 
         // FUNGI FOREST
-        Support.addBiome(
+        if (BOPCBiomes.fungiForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.fungiForest,
                 RWGBiomes.baseRiverWet,
@@ -297,7 +299,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // GARDEN
-        Support.addBiome(
+        if (BOPCBiomes.garden != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.garden,
                 RWGBiomes.baseRiverTemperate,
@@ -325,7 +327,7 @@ public class SupportBOP {
          */
 
         // GROVE
-        Support.addBiome(
+        if (BOPCBiomes.grove != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.grove,
                 RWGBiomes.baseRiverTemperate,
@@ -338,14 +340,14 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // HEATHLAND
-        Support.addBiome(
+        if (BOPCBiomes.heathland != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.heathland,
                 RWGBiomes.baseRiverOasis,
                 new TerrainDuneValley(300f),
                 new SurfaceBase[] { new SurfaceDuneValley(
-                    BOPCBiomes.brushland.topBlock,
-                    BOPCBiomes.brushland.fillerBlock,
+                    BOPCBiomes.heathland.topBlock,
+                    BOPCBiomes.heathland.fillerBlock,
                     300f,
                     false,
                     true), new SurfaceRiverOasis(), },
@@ -353,7 +355,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // HIGHLAND
-        Support.addBiome(
+        if (BOPCBiomes.highland != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.highland,
                 RWGBiomes.baseRiverTemperate,
@@ -371,7 +373,7 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // JADE CLIFFS
-        Support.addBiome(
+        if (BOPCBiomes.jadeCliffs != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.jadeCliffs,
                 RWGBiomes.baseRiverHot,
@@ -385,7 +387,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // LAVENDER FIELDS
-        Support.addBiome(
+        if (BOPCBiomes.lavenderFields != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.lavenderFields,
                 RWGBiomes.baseRiverTemperate,
@@ -399,7 +401,7 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // LUSH DESERT
-        Support.addBiome(
+        if (BOPCBiomes.lushDesert != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.lushDesert,
                 RWGBiomes.baseRiverHot,
@@ -412,7 +414,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // LUSH SWAMP
-        Support.addBiome(
+        if (BOPCBiomes.lushSwamp != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.lushSwamp,
                 RWGBiomes.baseRiverWet,
@@ -425,7 +427,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // MAPLE WOODS
-        Support.addBiome(
+        if (BOPCBiomes.mapleWoods != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.mapleWoods,
                 RWGBiomes.baseRiverTemperate,
@@ -445,7 +447,7 @@ public class SupportBOP {
          */
 
         // MEADOW
-        Support.addBiome(
+        if (BOPCBiomes.meadow != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.meadow,
                 RWGBiomes.baseRiverTemperate,
@@ -461,7 +463,7 @@ public class SupportBOP {
          */
 
         // MOUNTAIN
-        Support.addBiome(
+        if (BOPCBiomes.mountain != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.mountain,
                 RWGBiomes.baseRiverHot,
@@ -475,7 +477,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // MYSTIC GROVE
-        Support.addBiome(
+        if (BOPCBiomes.mysticGrove != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.mysticGrove,
                 RWGBiomes.baseRiverWet,
@@ -502,7 +504,7 @@ public class SupportBOP {
          */
 
         // OUTBACK
-        Support.addBiome(
+        if (BOPCBiomes.outback != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.outback,
                 RWGBiomes.baseRiverOasis,
@@ -517,7 +519,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // PRAIRIE
-        Support.addBiome(
+        if (BOPCBiomes.prairie != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.prairie,
                 RWGBiomes.baseRiverHot,
@@ -530,7 +532,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // RAINFOREST
-        Support.addBiome(
+        if (BOPCBiomes.rainforest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.rainforest,
                 RWGBiomes.baseRiverWet,
@@ -544,7 +546,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // REDWOOD FOREST
-        Support.addBiome(
+        if (BOPCBiomes.redwoodForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.redwoodForest,
                 RWGBiomes.baseRiverTemperate,
@@ -558,7 +560,7 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // SACRED SPRINGS
-        Support.addBiome(
+        if (BOPCBiomes.sacredSprings != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.sacredSprings,
                 RWGBiomes.baseRiverWet,
@@ -571,7 +573,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // SEASONAL FOREST
-        Support.addBiome(
+        if (BOPCBiomes.seasonalForest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.seasonalForest,
                 RWGBiomes.baseRiverTemperate,
@@ -584,7 +586,7 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // SHIELD
-        Support.addBiome(
+        if (BOPCBiomes.shield != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.shield,
                 RWGBiomes.baseRiverCold,
@@ -597,7 +599,7 @@ public class SupportBOP {
             BiomeCategory.COLD);
 
         // SHRUBLAND
-        Support.addBiome(
+        if (BOPCBiomes.shrubland != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.shrubland,
                 RWGBiomes.baseRiverHot,
@@ -610,7 +612,7 @@ public class SupportBOP {
             BiomeCategory.HOT);
 
         // SLUDGEPIT
-        Support.addBiome(
+        if (BOPCBiomes.sludgepit != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.sludgepit,
                 RWGBiomes.baseRiverWet,
@@ -630,7 +632,7 @@ public class SupportBOP {
          */
 
         // TEMPERATE RAINFOREST
-        Support.addBiome(
+        if (BOPCBiomes.temperateRainforest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.temperateRainforest,
                 RWGBiomes.baseRiverWet,
@@ -651,7 +653,7 @@ public class SupportBOP {
          */
 
         // TROPICAL RAINFOREST
-        Support.addBiome(
+        if (BOPCBiomes.tropicalRainforest != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.tropicalRainforest,
                 RWGBiomes.baseRiverWet,
@@ -664,7 +666,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // TUNDRA
-        Support.addBiome(
+        if (BOPCBiomes.tundra != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.tundra,
                 RWGBiomes.baseRiverIce,
@@ -684,7 +686,7 @@ public class SupportBOP {
          */
 
         // WETLAND
-        Support.addBiome(
+        if (BOPCBiomes.wetland != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.wetland,
                 RWGBiomes.baseRiverWet,
@@ -697,7 +699,7 @@ public class SupportBOP {
             BiomeCategory.WET);
 
         // WOODLAND
-        Support.addBiome(
+        if (BOPCBiomes.woodland != null) Support.addBiome(
             new RealisticBiomeSupport(
                 BOPCBiomes.woodland,
                 RWGBiomes.baseRiverTemperate,

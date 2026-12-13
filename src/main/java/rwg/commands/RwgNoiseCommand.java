@@ -50,8 +50,7 @@ public class RwgNoiseCommand extends CommandBase {
                 wasDynamic = false;
                 break;
             default:
-                throw new IllegalStateException(
-                    "Invalid current noise implementation value: " + noiseImplementation.toString());
+                throw new IllegalStateException("Invalid current noise implementation value: " + current);
         }
 
         if (current != noiseImplementation) {
