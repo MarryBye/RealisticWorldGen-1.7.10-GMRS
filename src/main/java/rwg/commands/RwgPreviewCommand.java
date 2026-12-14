@@ -27,12 +27,7 @@ public class RwgPreviewCommand extends CommandBase {
 
     @Override
     public int getRequiredPermissionLevel() {
-        return 0;
-    }
-
-    @Override
-    public boolean canCommandSenderUseCommand(ICommandSender sender) {
-        return sender instanceof EntityPlayerMP;
+        return 2;
     }
 
     @Override

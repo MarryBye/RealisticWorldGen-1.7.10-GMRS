@@ -19,5 +19,11 @@ public final class RwgNetwork {
         initialized = true;
         CHANNEL.registerMessage(PacketOpenPreview.Handler.class, PacketOpenPreview.class, 0, Side.CLIENT);
         CHANNEL.registerMessage(PacketPreviewTeleport.Handler.class, PacketPreviewTeleport.class, 1, Side.SERVER);
+        CHANNEL.registerMessage(PacketOpenEffectiveness.Handler.class, PacketOpenEffectiveness.class, 2, Side.CLIENT);
+        CHANNEL.registerMessage(
+            PacketRequestEffectiveness.Handler.class,
+            PacketRequestEffectiveness.class,
+            3,
+            Side.SERVER);
     }
 }

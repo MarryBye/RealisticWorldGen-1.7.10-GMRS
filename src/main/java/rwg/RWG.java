@@ -1,8 +1,11 @@
 package rwg;
 
+import java.lang.reflect.Field;
+
 import net.minecraft.command.ICommandManager;
 import net.minecraft.command.ServerCommandManager;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldType;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 
@@ -19,10 +22,12 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import rwg.biomes.base.BaseBiomes;
 import rwg.commands.RwgBiomeListsCommand;
 import rwg.commands.RwgBugInfoCommand;
+import rwg.commands.RwgEffectivenessCommand;
 import rwg.commands.RwgNoiseCommand;
 import rwg.commands.RwgPreviewCommand;
 import rwg.config.ConfigRWG;
@@ -62,16 +67,48 @@ public class RWG {
 
         ConfigRWG.init(event);
         BaseBiomes.load();
+        hideVanillaWorldTypes();
+        com.marrybye.rwg.metrics.MetricsRegistry.init();
 
         MinecraftForge.TERRAIN_GEN_BUS.register(new VillageMaterials());
         MinecraftForge.EVENT_BUS.register(this);
     }
 
+    /** Hides vanilla world types from the world creation screen while keeping them registered for existing saves. */
+    private static void hideVanillaWorldTypes() {
+        Field canBeCreated = null;
+        for (String name : new String[] { "field_77140_h", "canBeCreated" }) {
+            try {
+                canBeCreated = WorldType.class.getDeclaredField(name);
+                canBeCreated.setAccessible(true);
+                break;
+            } catch (NoSuchFieldException ignored) {}
+        }
+        if (canBeCreated == null) return;
+        for (WorldType wt : WorldType.worldTypes) {
+            if (wt != null && wt != worldtype) {
+                try {
+                    canBeCreated.setBoolean(wt, false);
+                } catch (Throwable ignored) {}
+            }
+        }
+    }
+
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
-        if (event.world != null && !event.world.isRemote && event.world.provider.dimensionId == 0) {
-            RwgWorldSavedData.clearInstance();
+        if (event.world != null && event.world.provider.dimensionId == 0) {
+            if (!event.world.isRemote) {
+                RwgWorldSavedData.clearInstance();
+                com.marrybye.rwg.metrics.MetricsRegistry.stopSession();
+            } else {
+                proxy.clearPreviewCache();
+            }
         }
+    }
+
+    @EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        com.marrybye.rwg.metrics.MetricsRegistry.stopSession();
     }
 
     @EventHandler
@@ -94,5 +131,6 @@ public class RWG {
         manager.registerCommand(new RwgBugInfoCommand());
         manager.registerCommand(new RwgBiomeListsCommand());
         manager.registerCommand(new RwgPreviewCommand());
+        manager.registerCommand(new RwgEffectivenessCommand());
     }
 }

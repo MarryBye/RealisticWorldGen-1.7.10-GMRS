@@ -24,7 +24,7 @@ public class SurfaceRiverOasis extends SurfaceBase {
             Block b;
             for (int k = 255; k > -1; k--) {
                 b = blocks[(y * 16 + x) * 256 + k];
-                if (b == Blocks.air) {
+                if (b == null || b == Blocks.air) {
                     depth = -1;
                 } else if (b != Blocks.water) {
                     depth++;

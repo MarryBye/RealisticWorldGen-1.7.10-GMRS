@@ -2,6 +2,7 @@ package com.marrybye.rwg.client;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,6 +47,62 @@ import rwg.world.ChunkManagerRealistic;
 public class GuiRwgPreview extends GuiScreen {
 
     private static final int MAP_RES = 256;
+    private static final int MAX_CACHED_SAMPLES = 262144;
+
+    private static final Object CACHE_LOCK = new Object();
+    private static long cachedSeed = Long.MIN_VALUE;
+    private static boolean cachedLegacy = false;
+    private static boolean cachedIsland = true;
+    private static ChunkManagerRealistic cachedCmr;
+    private static Map<Long, CachedSample> sampleCache;
+
+    public static void clearCache() {
+        synchronized (CACHE_LOCK) {
+            cachedCmr = null;
+            sampleCache = null;
+            cachedSeed = Long.MIN_VALUE;
+        }
+    }
+
+    private static ChunkManagerRealistic getOrCreateCache(long seed, boolean legacy, boolean island) {
+        synchronized (CACHE_LOCK) {
+            if (cachedCmr == null || cachedSeed != seed || cachedLegacy != legacy || cachedIsland != island) {
+                cachedSeed = seed;
+                cachedLegacy = legacy;
+                cachedIsland = island;
+                cachedCmr = new ChunkManagerRealistic(seed, legacy);
+                sampleCache = new LinkedHashMap<Long, CachedSample>(65536, 0.75F, true) {
+
+                    @Override
+                    protected boolean removeEldestEntry(Map.Entry<Long, CachedSample> eldest) {
+                        return size() > MAX_CACHED_SAMPLES;
+                    }
+                };
+            }
+            return cachedCmr;
+        }
+    }
+
+    private static final class CachedSample {
+
+        final BiomeGenBase base;
+        final float temp;
+        final float hum;
+        final byte kind;
+        final int band;
+        final int biomeRgb;
+        final int tempRgb;
+
+        CachedSample(BiomeGenBase base, float temp, float hum, byte kind, int band, int biomeRgb, int tempRgb) {
+            this.base = base;
+            this.temp = temp;
+            this.hum = hum;
+            this.kind = kind;
+            this.band = band;
+            this.biomeRgb = biomeRgb;
+            this.tempRgb = tempRgb;
+        }
+    }
 
     private static final int BTN_RANDOM = 1;
     private static final int BTN_GENERATE = 2;
@@ -435,6 +492,11 @@ public class GuiRwgPreview extends GuiScreen {
     }
 
     @Override
+    public boolean doesGuiPauseGame() {
+        return !inGame;
+    }
+
+    @Override
     public void updateScreen() {
         seedField.updateCursorCounter();
         sizeField.updateCursorCounter();
@@ -465,7 +527,8 @@ public class GuiRwgPreview extends GuiScreen {
     }
 
     private PreviewResult buildPreview(long seed, int cX, int cZ, int size, int seq) {
-        ChunkManagerRealistic cmr = new ChunkManagerRealistic(seed, legacyOverride);
+        boolean islandMode = ConfigRWG.enableIslandWorld;
+        ChunkManagerRealistic cmr = getOrCreateCache(seed, legacyOverride, islandMode);
         ClimateLayer climate = cmr.getClimateLayer();
 
         int half = size / 2;
@@ -490,37 +553,57 @@ public class GuiRwgPreview extends GuiScreen {
             int row = pz * MAP_RES;
             for (int px = 0; px < MAP_RES; px++) {
                 int wx = minX + (int) ((px + 0.5D) * blocksPerPixel);
-                float oceanVal = cmr.getOceanValue(wx, wz);
-                RealisticBiomeBase rb = cmr.getBiomeDataAt(wx, wz, oceanVal);
-                BiomeGenBase base = rb.baseBiome;
-                climate.sampleClimate(wx, wz, scratch);
-                float temp = scratch[0];
-                float hum = scratch[1];
-                int band = ClimateLayer.temperatureBand(temp);
-                bandCounts[band]++;
-
-                byte kind;
-                if (!ConfigRWG.enableIslandWorld) {
-                    kind = 3;
-                } else if (oceanVal < ChunkManagerRealistic.DEEP_OCEAN_MAX) {
-                    kind = 0;
+                long key = (((long) wx) << 32) | (wz & 0xFFFFFFFFL);
+                CachedSample sample;
+                synchronized (CACHE_LOCK) {
+                    sample = sampleCache != null ? sampleCache.get(key) : null;
+                }
+                if (sample == null) {
+                    float oceanVal = cmr.getOceanValue(wx, wz);
+                    RealisticBiomeBase rb = cmr.getBiomeDataAt(wx, wz, oceanVal);
+                    BiomeGenBase base = rb.baseBiome;
+                    climate.sampleClimate(wx, wz, scratch);
+                    float temp = scratch[0];
+                    float hum = scratch[1];
+                    int band = ClimateLayer.temperatureBand(temp);
+                    byte kind;
+                    if (!islandMode) {
+                        kind = 3;
+                    } else if (oceanVal < ChunkManagerRealistic.DEEP_OCEAN_MAX) {
+                        kind = 0;
+                    } else if (oceanVal < ChunkManagerRealistic.SHALLOW_OCEAN_MAX) {
+                        kind = 1;
+                    } else if (oceanVal <= ChunkManagerRealistic.COAST_MAX) {
+                        kind = 2;
+                    } else {
+                        kind = 3;
+                    }
+                    sample = new CachedSample(
+                        base,
+                        temp,
+                        hum,
+                        kind,
+                        band,
+                        colorForBiome(rb, base, kind, band),
+                        colorForTemperature(temp, kind));
+                    synchronized (CACHE_LOCK) {
+                        if (sampleCache != null && cachedSeed == seed) {
+                            sampleCache.put(key, sample);
+                        }
+                    }
+                }
+                bandCounts[sample.band]++;
+                if (sample.kind <= 1) {
                     oceanPixels++;
-                } else if (oceanVal < ChunkManagerRealistic.SHALLOW_OCEAN_MAX) {
-                    kind = 1;
-                    oceanPixels++;
-                } else if (oceanVal <= ChunkManagerRealistic.COAST_MAX) {
-                    kind = 2;
-                } else {
-                    kind = 3;
                 }
 
                 int idx = row + px;
-                biomes[idx] = base;
-                temps[idx] = temp;
-                hums[idx] = hum;
-                regionKinds[idx] = kind;
-                biomeRgb[idx] = colorForBiome(rb, base, kind, band);
-                tempRgb[idx] = colorForTemperature(temp, kind);
+                biomes[idx] = sample.base;
+                temps[idx] = sample.temp;
+                hums[idx] = sample.hum;
+                regionKinds[idx] = sample.kind;
+                biomeRgb[idx] = sample.biomeRgb;
+                tempRgb[idx] = sample.tempRgb;
             }
             progressPercent = (pz + 1) * 90 / MAP_RES;
         }

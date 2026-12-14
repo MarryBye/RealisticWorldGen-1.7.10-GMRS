@@ -18,6 +18,7 @@ public class ConfigRWG {
     public static boolean generateUndergroundLavaLakes = true;
     public static boolean generateLargeThaumcraftBiomes = false;
     public static boolean fixedBiomeListsForNewWorlds = true;
+    public static boolean debugLogging = false;
 
     // Island and ocean world generation.
     public static boolean enableIslandWorld = true;
@@ -109,6 +110,8 @@ public class ConfigRWG {
                 "Settings",
                 true,
                 "Only applies when a world is created. Existing worlds keep the biome lists they were generated with.");
+            debugLogging = config
+                .getBoolean("Debug logging", "Settings", false, "Enable diagnostic log messages (off by default).");
 
             enableIslandWorld = config.getBoolean(
                 "Enable island world",
@@ -219,6 +222,8 @@ public class ConfigRWG {
             .set(generateLargeThaumcraftBiomes);
         config.get("Settings", "Use fixed biome lists for new worlds", true)
             .set(fixedBiomeListsForNewWorlds);
+        config.get("Settings", "Debug logging", false)
+            .set(debugLogging);
         config.get("Islands", "Enable island world", true)
             .set(enableIslandWorld);
         config.get("Islands", "Continent size", 1200)

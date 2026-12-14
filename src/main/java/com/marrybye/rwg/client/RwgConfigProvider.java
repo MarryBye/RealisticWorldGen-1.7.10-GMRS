@@ -240,6 +240,14 @@ public class RwgConfigProvider implements ConfigScreenProvider {
                 1);
         }
 
+        builder.bool(
+            world,
+            "config.rwg.debugLogging",
+            "config.rwg.debugLogging.tooltip",
+            () -> ConfigRWG.debugLogging,
+            value -> ConfigRWG.debugLogging = value,
+            false);
+
         builder.onSave(ConfigRWG::save);
     }
 }

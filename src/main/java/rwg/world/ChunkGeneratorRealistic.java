@@ -43,6 +43,8 @@ import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 import net.minecraftforge.event.terraingen.TerrainGen;
 
 import com.marrybye.rwg.compat.SnowfallCompat;
+import com.marrybye.rwg.metrics.GenPhase;
+import com.marrybye.rwg.metrics.MetricsRegistry;
 
 import cpw.mods.fml.common.eventhandler.Event.Result;
 import rwg.biomes.realistic.RealisticBiomeBase;
@@ -177,11 +179,13 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
     }
 
     public Chunk provideChunk(int cx, int cy) {
+        long chunkStart = System.nanoTime();
         rand.setSeed((long) cx * 0x4f9939f508L + (long) cy * 0x1ef1565bd5L);
         Arrays.fill(chunkMetadata, (byte) 0);
         Arrays.fill(biomesForGeneration, null);
         int k;
 
+        long phaseStart;
         generateTerrain(cmr, cx, cy, chunkBlocks, chunkMetadata, biomesForGeneration);
 
         for (int a = 0; a < activeBiomeCount; a++) {
@@ -209,13 +213,23 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
             baseBiomesList[k] = biomesForGeneration[k].baseBiome;
         }
 
+        boolean track = MetricsRegistry.isRecording();
+        phaseStart = track ? System.nanoTime() : 0L;
         replaceBlocksForBiome(cx, cy, chunkBlocks, chunkMetadata, biomesForGeneration, baseBiomesList, testHeight);
+        if (track) {
+            MetricsRegistry.recordPhase(worldObj, GenPhase.SURFACE, System.nanoTime() - phaseStart);
+        }
         if (ConfigRWG.generateCaves) {
+            phaseStart = track ? System.nanoTime() : 0L;
             caves.func_151539_a(this, worldObj, cx, cy, chunkBlocks);
             ravines.func_151539_a(this, worldObj, cx, cy, chunkBlocks);
+            if (track) {
+                MetricsRegistry.recordPhase(worldObj, GenPhase.CAVES, System.nanoTime() - phaseStart);
+            }
         }
 
         if (mapFeaturesEnabled) {
+            phaseStart = track ? System.nanoTime() : 0L;
             if (ConfigRWG.generateMineshafts) {
                 mineshaftGenerator.func_151539_a(this, this.worldObj, cx, cy, chunkBlocks);
             }
@@ -224,22 +238,36 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                 villageGenerator.func_151539_a(this, this.worldObj, cx, cy, chunkBlocks);
             }
             scatteredFeatureGenerator.func_151539_a(this, this.worldObj, cx, cy, chunkBlocks);
+            if (track) {
+                MetricsRegistry.recordPhase(worldObj, GenPhase.STRUCTURES, System.nanoTime() - phaseStart);
+            }
         }
 
+        phaseStart = track ? System.nanoTime() : 0L;
         Chunk chunk = new Chunk(this.worldObj, chunkBlocks, chunkMetadata, cx, cy);
         byte[] abyte1 = chunk.getBiomeArray();
         for (k = 0; k < abyte1.length; ++k) {
             abyte1[k] = (byte) this.baseBiomesList[k].biomeID;
         }
         chunk.generateSkylightMap();
-
+        if (track) {
+            MetricsRegistry.recordPhase(worldObj, GenPhase.SKYLIGHT, System.nanoTime() - phaseStart);
+            MetricsRegistry.recordPhase(worldObj, GenPhase.TOTAL, System.nanoTime() - chunkStart);
+            MetricsRegistry.recordChunkGenerated(worldObj);
+        }
         return chunk;
     }
 
     public void generateTerrain(ChunkManagerRealistic cmr, int cx, int cy, Block[] blocks, byte[] metadata,
         RealisticBiomeBase biomes[]) {
         int p, h;
+        boolean track = MetricsRegistry.isRecording();
+        long phaseStart = track ? System.nanoTime() : 0L;
         float[] noise = getNewNoise(cmr, cx * 16, cy * 16, biomes);
+        if (track) {
+            MetricsRegistry.recordPhase(worldObj, GenPhase.NOISE, System.nanoTime() - phaseStart);
+            phaseStart = System.nanoTime();
+        }
         int seaLevel = ConfigRWG.seaLevel;
         for (int i = 0; i < 16; i++) {
             for (int j = 0; j < 16; j++) {
@@ -255,9 +283,12 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                     blocks[colBase + k] = Blocks.water;
                 }
                 for (int k = Math.max(0, Math.max(topStone, topWater) + 1); k < 256; k++) {
-                    blocks[colBase + k] = null;
+                    blocks[colBase + k] = Blocks.air;
                 }
             }
+        }
+        if (track) {
+            MetricsRegistry.recordPhase(worldObj, GenPhase.TERRAIN, System.nanoTime() - phaseStart);
         }
     }
 
@@ -549,6 +580,18 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
     }
 
     public void populate(IChunkProvider ichunkprovider, int i, int j) {
+        boolean track = MetricsRegistry.isRecording();
+        long populateStart = track ? System.nanoTime() : 0L;
+        try {
+            populateChunk(ichunkprovider, i, j);
+        } finally {
+            if (track) {
+                MetricsRegistry.recordPhase(worldObj, GenPhase.POPULATE, System.nanoTime() - populateStart);
+            }
+        }
+    }
+
+    private void populateChunk(IChunkProvider ichunkprovider, int i, int j) {
         BlockFalling.fallInstantly = true;
         int x = i * 16;
         int y = j * 16;
