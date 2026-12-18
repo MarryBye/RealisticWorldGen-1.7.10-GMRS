@@ -44,7 +44,7 @@ import rwg.world.WorldTypeRealistic;
     guiFactory = "com.marrybye.rwg.client.RwgConfigScreenFactory",
     dependencies = "required-after:gtnhlib@[0.12.17,);required-after:unimixins;required-after:hodgepodge@[2.8.23,);"
         + "after:angelica;required-after:lwjgl3ify@[3.1.1,);required-after:configui;"
-        + "after:neorism;after:aquaacrobatics;after:snowfall")
+        + "after:neorism;after:aquaacrobatics;after:snowfall;after:immersivecavegen")
 public class RWG {
 
     public static final String MODID = "rwg";

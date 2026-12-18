@@ -3,6 +3,7 @@ package rwg.support;
 import java.util.ArrayList;
 
 import com.marrybye.rwg.compat.AquaCompat;
+import com.marrybye.rwg.compat.ImmersiveCavegenCompat;
 
 import cpw.mods.fml.common.Loader;
 import rwg.biomes.realistic.RealisticBiomeBase;
@@ -47,6 +48,8 @@ public class Support {
         if (ConfigRWG.neorismCompat && Loader.isModLoaded("neorism")) {
             SupportNeorism.init();
         }
+
+        ImmersiveCavegenCompat.init();
     }
 
     public static void addBiome(RealisticBiomeSupport b, BiomeCategory cat) {

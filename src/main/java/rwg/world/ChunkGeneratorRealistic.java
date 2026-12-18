@@ -22,9 +22,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
-import net.minecraft.world.gen.MapGenBase;
-import net.minecraft.world.gen.MapGenCaves;
-import net.minecraft.world.gen.MapGenRavine;
 import net.minecraft.world.gen.feature.WorldGenDungeons;
 import net.minecraft.world.gen.feature.WorldGenFlowers;
 import net.minecraft.world.gen.feature.WorldGenLakes;
@@ -42,6 +39,7 @@ import net.minecraftforge.event.terraingen.OreGenEvent;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 import net.minecraftforge.event.terraingen.TerrainGen;
 
+import com.marrybye.rwg.compat.CaveGenCompat;
 import com.marrybye.rwg.compat.SnowfallCompat;
 import com.marrybye.rwg.metrics.GenPhase;
 import com.marrybye.rwg.metrics.MetricsRegistry;
@@ -64,8 +62,7 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
 
     private final World worldObj;
     private final ChunkManagerRealistic cmr;
-    private final MapGenBase caves;
-    private final MapGenBase ravines;
+    private final CaveGenCompat caveCompat;
     private final MapGenStronghold strongholdGenerator;
     private final MapGenMineshaft mineshaftGenerator;
     private final MapGenVillage villageGenerator;
@@ -124,10 +121,9 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
     private final WorldGenLiquids gen_liquid_lava = new WorldGenLiquids(Blocks.flowing_lava);
 
     public ChunkGeneratorRealistic(World world, long l) {
-        caves = TerrainGen.getModdedMapGen(new MapGenCaves(), CAVE);
-        ravines = TerrainGen.getModdedMapGen(new MapGenRavine(), RAVINE);
         worldObj = world;
         cmr = (ChunkManagerRealistic) worldObj.getWorldChunkManager();
+        caveCompat = new CaveGenCompat(world);
         mapFeaturesEnabled = worldObj.getWorldInfo()
             .isMapFeaturesEnabled();
 
@@ -219,13 +215,10 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
         if (track) {
             MetricsRegistry.recordPhase(worldObj, GenPhase.SURFACE, System.nanoTime() - phaseStart);
         }
-        if (ConfigRWG.generateCaves) {
-            phaseStart = track ? System.nanoTime() : 0L;
-            caves.func_151539_a(this, worldObj, cx, cy, chunkBlocks);
-            ravines.func_151539_a(this, worldObj, cx, cy, chunkBlocks);
-            if (track) {
-                MetricsRegistry.recordPhase(worldObj, GenPhase.CAVES, System.nanoTime() - phaseStart);
-            }
+        phaseStart = track ? System.nanoTime() : 0L;
+        caveCompat.generate(this, worldObj, cx, cy, chunkBlocks);
+        if (track) {
+            MetricsRegistry.recordPhase(worldObj, GenPhase.CAVES, System.nanoTime() - phaseStart);
         }
 
         if (mapFeaturesEnabled) {
@@ -439,11 +432,10 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
             }
         }
 
-        // CREATE BIOMES ARRAY
-        boolean randBiome = true;
-        float bCount = 0f, bRand = 0f;
-        if (b != null) {
-            randBiome = false;
+        // CREATE BIOMES ARRAY: pick the dominant biome deterministically per column. The height still blends all
+        // active biomes smoothly below, but biome IDs/borders stay coherent instead of dithering with 15-block noise.
+        boolean pickBiome = b == null;
+        if (!pickBiome) {
             Arrays.fill(biomes, b);
         }
 
@@ -452,11 +444,6 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
             for (j = 0; j < 16; j++) {
                 int wx = x + i;
                 int wy = y + j;
-                if (randBiome) {
-                    bCount = 0f;
-                    bRand = 0.5f + perlin.noise2((float) wx / 15f, (float) wy / 15f);
-                    bRand = bRand < 0f ? 0f : bRand > 0.99999f ? 0.99999f : bRand;
-                }
 
                 ocean = cmr.getOceanValue(wx, wy);
                 oceanValues[i * 16 + j] = ocean;
@@ -477,18 +464,17 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
 
                 float rFactor = riverColumnScratch[0];
                 float rBed = riverColumnScratch[1];
+                int bestBiome = activeBiomes[0];
+                float bestWeight = -1f;
 
                 for (int a = 0; a < activeBiomeCount; a++) {
                     k = activeBiomes[a];
                     float w = weights[k];
                     if (w > 0f) {
                         RealisticBiomeBase rb = RealisticBiomeBase.getBiome(k);
-                        if (randBiome && bCount <= 1f) {
-                            bCount += w;
-                            if (bCount > bRand) {
-                                biomes[j * 16 + i] = rb;
-                                bCount = 2f;
-                            }
+                        if (pickBiome && w > bestWeight) {
+                            bestWeight = w;
+                            bestBiome = k;
                         }
 
                         if (l == 312) {
@@ -500,8 +486,8 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                         testHeight[i * 16 + j] += h * w;
                     }
                 }
-                if (biomes[j * 16 + i] == null) {
-                    biomes[j * 16 + i] = RealisticBiomeBase.getBiome(activeBiomes[0]);
+                if (pickBiome) {
+                    biomes[j * 16 + i] = RealisticBiomeBase.getBiome(bestBiome);
                 }
                 testHeight[i * 16 + j] = cmr.applyCoastProfile(wx, wy, testHeight[i * 16 + j], ocean);
             }
@@ -655,10 +641,12 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
             : 0f;
 
         // Support biomes (Neorism, BOP, EBXL, Thaumcraft, ChromatiCraft) delegate directly to BiomeGenBase.decorate,
-        // which already fires OreGenEvent, generates vanilla ores/springs, and fires DecorateBiomeEvent.Pre/Post.
-        // Running RWG's own ore/event/spring pass on top doubled or tripled ores and Botania/mod decorations!
+        // which already runs the biome's own decorator and ore events. RWG still posts the standard Pre/Post events
+        // around them so mod listeners (such as Immersive Cavegen's cave decoration pass) run in every biome type.
         if (primaryBiome instanceof RealisticBiomeSupport) {
+            MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Pre(worldObj, rand, x, y));
             ((RealisticBiomeSupport) primaryBiome).decoratePrimary(this.worldObj, this.rand, x, y, perlin, cell, river);
+            MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Post(worldObj, rand, x, y));
         } else {
             MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Pre(worldObj, rand, x, y));
 

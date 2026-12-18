@@ -11,7 +11,6 @@ public class ConfigRWG {
 
     public static boolean generateEmeralds = true;
     public static boolean enableCobblestoneBoulders = true;
-    public static boolean generateCaves = true;
     public static boolean generateMineshafts = true;
     public static boolean generateVillages = true;
     public static boolean generateUndergroundLakes = true;
@@ -24,9 +23,11 @@ public class ConfigRWG {
     public static boolean enableIslandWorld = true;
     public static int continentSize = 1200;
     public static int islandSize = 120;
-    public static int islandDistance = 480;
+    public static int islandSizeScale = 100;
+    public static int islandDistance = 800;
     public static int islandDensity = 65;
     public static int islandSizeVariation = 60;
+    public static int islandBiomeCount = 3;
     public static int landCoverage = 36;
     public static int coastWidth = 40;
     public static int oceanDepth = 26;
@@ -35,6 +36,7 @@ public class ConfigRWG {
     public static boolean snowfallCompat = true;
     public static boolean neorismCompat = true;
     public static boolean aquaCompat = true;
+    public static boolean immersiveCavegenCompat = true;
 
     public static void init(FMLPreInitializationEvent event) {
         config = new Configuration(event.getSuggestedConfigurationFile());
@@ -98,7 +100,6 @@ public class ConfigRWG {
 
             generateEmeralds = config.getBoolean("Generate Emeralds", "Settings", true, "");
             enableCobblestoneBoulders = config.getBoolean("Enable Cobblestone Boulders", "Settings", true, "");
-            generateCaves = config.getBoolean("Generate Caves", "Settings", true, "");
             generateMineshafts = config.getBoolean("Generate Mineshafts", "Settings", true, "");
             generateVillages = config.getBoolean("Generate Villages", "Settings", true, "");
             generateUndergroundLakes = config.getBoolean("Generate Underground Lakes", "Settings", true, "");
@@ -132,13 +133,20 @@ public class ConfigRWG {
                 0,
                 2000,
                 "Approximate diameter of a small island in blocks. 0 disables small islands.");
-            islandDistance = config.getInt(
-                "Island distance",
+            islandSizeScale = config.getInt(
+                "Island size scale",
                 "Islands",
-                480,
-                200,
-                6000,
-                "Average distance between small island centers in blocks. Larger values spread islands further apart.");
+                100,
+                25,
+                300,
+                "Scales all small islands relative to Island size. 50 makes them half size, 200 double size.");
+            islandDistance = config.getInt(
+                "Island spacing",
+                "Islands",
+                800,
+                300,
+                8000,
+                "Average distance between small island centers in blocks. Larger values leave more open ocean between islands.");
             islandDensity = config.getInt(
                 "Island density",
                 "Islands",
@@ -153,6 +161,13 @@ public class ConfigRWG {
                 0,
                 100,
                 "How much island diameters vary around the base size. 0 makes every island the same size.");
+            islandBiomeCount = config.getInt(
+                "Island biomes",
+                "Islands",
+                3,
+                1,
+                3,
+                "Maximum number of biomes on each small island (1-3). Small islands use fewer biomes.");
             landCoverage = config.getInt(
                 "Land coverage",
                 "Islands",
@@ -188,6 +203,11 @@ public class ConfigRWG {
                 "Compatibility",
                 true,
                 "Use Aqua Acrobatics 26.4 ocean biomes (warm, lukewarm, ocean, cold, frozen and deep variants) for RWG oceans.");
+            immersiveCavegenCompat = config.getBoolean(
+                "Immersive Cavegen compatibility",
+                "Compatibility",
+                true,
+                "Adapt RWG biomes and ocean flooding to Immersive Cavegen when it is installed. Original caves remain when it is absent.");
 
         } catch (Exception e) {
             for (int c = 0; c < biomeIDs.length; c++) {
@@ -208,8 +228,6 @@ public class ConfigRWG {
             .set(generateEmeralds);
         config.get("Settings", "Enable Cobblestone Boulders", true)
             .set(enableCobblestoneBoulders);
-        config.get("Settings", "Generate Caves", true)
-            .set(generateCaves);
         config.get("Settings", "Generate Mineshafts", true)
             .set(generateMineshafts);
         config.get("Settings", "Generate Villages", true)
@@ -230,12 +248,16 @@ public class ConfigRWG {
             .set(continentSize);
         config.get("Islands", "Island size", 120)
             .set(islandSize);
-        config.get("Islands", "Island distance", 480)
+        config.get("Islands", "Island size scale", 100)
+            .set(islandSizeScale);
+        config.get("Islands", "Island spacing", 800)
             .set(islandDistance);
         config.get("Islands", "Island density", 65)
             .set(islandDensity);
         config.get("Islands", "Island size variation", 60)
             .set(islandSizeVariation);
+        config.get("Islands", "Island biomes", 3)
+            .set(islandBiomeCount);
         config.get("Islands", "Land coverage", 36)
             .set(landCoverage);
         config.get("Islands", "Coast width", 40)
@@ -252,6 +274,8 @@ public class ConfigRWG {
             .set(neorismCompat);
         config.get("Compatibility", "Aqua Acrobatics compatibility", true)
             .set(aquaCompat);
+        config.get("Compatibility", "Immersive Cavegen compatibility", true)
+            .set(immersiveCavegenCompat);
         for (int i = 0; i < biomeIDs.length; i++) {
             String key = String.format("%02d %s", i, BIOME_NAMES[i]);
             config.get("biome ids", key, 200 + i)

@@ -3,7 +3,7 @@
 	"modList": [{
 		"modid": "${modId}",
 		"name": "${modName}",
-		"description": "Fork of Realistic World Gen for Minecraft 1.7.10 with a configurable island and ocean world type. Keeps the RWG biome and terrain generator, adds continents, islands, real oceans and coasts, and integrates Neorism, Aqua Acrobatics and Snowfall.",
+		"description": "Fork of Realistic World Gen for Minecraft 1.7.10 with a configurable island and ocean world type. Keeps the RWG biome and terrain generator, adds continents, shaped islands with 1-3 biomes, real oceans and coasts, and integrates Neorism, Aqua Acrobatics, Snowfall and Immersive Cavegen.",
 		"version": "${modVersion}",
 		"mcversion": "${minecraftVersion}",
 		"url": "https://github.com/MarryBye/RealisticWorldGen-1.7.10-GMRS",

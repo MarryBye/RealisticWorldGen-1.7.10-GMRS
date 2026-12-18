@@ -8,25 +8,28 @@ It preserves RWG's signature realistic mountain, valley, and biome terrain while
 
 | Area | Original RWG (ted80 / GTNH) | Realistic World Gen (GMRS Fork) |
 | --- | --- | --- |
-| World layout | Endless land with narrow inland seas | True continents, archipelagos, jittered islands, beaches, and deep oceans (toggleable back to classic land mode) |
+| World layout | Endless land with narrow inland seas | True continents, archipelagos, natural non-circular jittered islands with wide ocean spacing, beaches, and deep oceans (toggleable back to classic land mode) |
+| Island biomes | Tiny biome patches scattered across land | Each small island uses 1 to 3 large contiguous biomes (configurable) from a single climate band, with coherent continent regions and no biome dithering |
 | Climate & temperatures | Separate temperature noise; snow bleeds 9×9 onto warm biomes | Exact Minecraft 26.4 5-band climate & humidity model (`Frozen ↔ Cold ↔ Temperate ↔ Warm ↔ Hot`) shared across land, coasts, rivers, and oceans — zero abrupt hot/frozen seams |
 | Ocean floors | Unused test ocean biome | Multi-scale seabed topography (basins, underwater ridges/seamounts, hills, sandbars, rocky trenches) sized for modern ocean structures |
 | Modern ocean biomes | Generic vanilla oceans only | Native bridge to [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS) 26.4 oceans (Warm, Lukewarm, Ocean, Cold, Frozen + Deep variants) with reefs, shipwrecks, ruins, and monuments |
 | World preview & debugging | None | Built-in **Preview** screen on Create World + in-game `/rwg_preview` command with biome/temperature map, structure markers, hover inspection, and one-click teleport |
-| Worldgen features | Disabled jungles, missing ravines/temples, broken spawn search | Revived RWG jungles (warm+humid band), ravines & scattered temples/witch huts, dry-land spawn & Stronghold search, ocean-aware `areBiomesViable` |
+| Worldgen features | Disabled jungles, missing ravines/temples, broken spawn search | Revived RWG jungles (warm+humid band), standard Forge cave/ravine hooks (vanilla original caves without cave mods), scattered temples/witch huts, dry-land spawn & Stronghold search, ocean-aware `areBiomesViable` |
 | Mod compatibility | Double/triple ore & event passes on modded biomes, BOP/TC/EBXL crashes, wrong `BiomeDictionary` tags | Single-pass `decoratePrimary` for modded biomes, null-safe BOP/EBXL/TC/CC support, accurate `BiomeDictionary` tags, dynamic free biome IDs, native [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS) Vampire Forest and [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS) integration |
-| Performance | Full 256-biome `mix4` sweeps per chunk, uncached Voronoi/Perlin | Active-biome tracking + single-biome fast path, zero-GC 4×4 quart climate & bilinear island caches, single-pass 5×5 island Voronoi, open-ocean decoration skip |
+| Performance | Full 256-biome `mix4` sweeps per chunk, uncached Voronoi/Perlin | Active-biome tracking + single-biome fast path, zero-GC 4×4 quart climate & bilinear island caches, bounded 3×3 island Voronoi, deterministic dominant-biome column selection, open-ocean decoration skip |
 | Configuration | File-only `rwg.cfg` | Full in-game configuration screen via [Config UI](https://github.com/MarryBye/ConfigUI-1.7.10-GMRS) plus Forge config file |
 
 ## Features
 
-- **Continents, islands, and sculpted oceans**: Configurable continent width, land coverage, island diameter/variation/spacing/density, coast width, ocean depth, and sea level. Turning off `Enable island world` restores classic land-only RWG.
+- **Continents, islands, and sculpted oceans**: Configurable continent width, land coverage, island size and size scale, wide island spacing, density/variation, biomes per island (1-3), coast width, ocean depth, and sea level. Islands have elongated, warped, lobed shapes with coves and a guaranteed ocean gap from each other and from continents. Turning off `Enable island world` restores classic land-only RWG.
+- **Coherent island biomes**: Each island is split into 1 to 3 large contiguous regions drawn from its center's climate band, so an island never ends up with dozens of tiny biome patches. Shared biome pools keep Aqua Acrobatics oceans, Snowfall winters and Neorism's Vampire Forest working normally.
 - **Minecraft 26.4 climate & temperature system**: Continuous shifted double-Perlin temperature and humidity fields guarantee smooth transitions across land, coasts, rivers, and oceans, plus 26.4 open-water channels in frozen oceans and high-altitude snow peaks in cold zones.
 - **Interactive World Preview & `/rwg_preview`**: Inspect any seed before creating a world via the **Preview** button under the `RWG` world type, or open `/rwg_preview` in-game to view biomes, 26.4 temperature heatmap, and structure markers (Monuments, Shipwrecks, Ocean Ruins, Villages, Temples) with hover tooltips and one-click teleportation.
 - **Cross-mod compatibility**:
   - [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS): RWG supplies Aqua's 8 modern 26.4 ocean biomes directly so corals, kelp, seagrass, fish, drowned, shipwrecks, ocean ruins, and deep-ocean monuments work natively.
   - [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS): Registers the Vampire Forest in the full-size Cold/Boreal land pool with its own trees, cursed grass, mobs, and structures.
   - [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS): Yields snow/ice ownership cleanly when Absolute Winter is enabled and delegates `getTemperatureAtHeight` so snowfall weather works properly.
+  - [Immersive Cavegen](https://modrinth.com/mod/icg): Optional soft compatibility layer adapts RWG's biome cave/ravine flags and ocean flooded-cave names to Immersive Cavegen so its ice caves, lava/fire caves, jungle/water cave decorations and ocean-flooded caves appear in matching RWG biomes. RWG owns no cave carving: it delegates to Forge's standard `CAVE`/`RAVINE` map generators, so vanilla original caves remain without Immersive Cavegen and other cave mods are never double-carved.
   - Third-party mods: Clean `BiomeDictionary` tags, dynamic free biome ID fallback, and single-pass decoration for Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, Et Futurum Requiem, and ChromatiCraft.
 
 The Continents datapack was used as a design reference only for continent/ocean proportions. No Continents code or data is included; its license does not permit reuse.
@@ -44,7 +47,7 @@ Realistic World Gen runs on Minecraft 1.7.10 with Forge 10.13.4.1614 and the GT 
 | Hodgepodge | 2.8.23 | [Modrinth](https://modrinth.com/mod/hodgepodge) |
 | Config UI | 1.3.0 | [GitHub releases](https://github.com/MarryBye/ConfigUI-1.7.10-GMRS/releases) |
 
-Angelica is an optional client-side rendering mod: RWG does not require it and runs on servers without it. Optional integrations: [Angelica](https://modrinth.com/mod/angelica) 2.2.52+, [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS/releases), [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS/releases), [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS/releases), Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, and Et Futurum Requiem.
+Angelica is an optional client-side rendering mod: RWG does not require it and runs on servers without it. Optional integrations: [Angelica](https://modrinth.com/mod/angelica) 2.2.52+, [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS/releases), [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS/releases), [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS/releases), [Immersive Cavegen](https://modrinth.com/mod/icg), Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, and Et Futurum Requiem.
 
 ## Installation
 
@@ -73,9 +76,9 @@ Angelica is an optional client-side rendering mod: RWG does not require it and r
 
 All options are available in both `config/rwg.cfg` and the in-game Config UI screen:
 
-- **Islands and oceans**: `Enable island world`, `Continent size`, `Land coverage`, `Island size`, `Island size variation`, `Island distance`, `Island density`, `Coast width`, `Ocean depth`, `Ocean climate variation`, `Sea level`.
-- **Generation**: Caves, mineshafts, villages, underground water/lava lakes, emeralds, cobblestone boulders, large Thaumcraft biomes, fixed biome lists.
-- **Compatibility**: Toggleable bridges for Snowfall, Neorism, and Aqua Acrobatics.
+- **Islands and oceans**: `Enable island world`, `Continent size`, `Land coverage`, `Island size`, `Island size scale`, `Island size variation`, `Island spacing`, `Island density`, `Island biomes` (1-3), `Coast width`, `Ocean depth`, `Ocean climate variation`, `Sea level`.
+- **Generation**: Mineshafts, villages, underground water/lava lakes, emeralds, cobblestone boulders, large Thaumcraft biomes, fixed biome lists. Cave and ravine generation is delegated to Forge's standard map-generator hooks.
+- **Compatibility**: Toggleable bridges for Snowfall, Neorism, Aqua Acrobatics, and Immersive Cavegen.
 - **Biome IDs**: Custom biome IDs with automatic conflict-free fallback when another mod occupies a slot.
 
 ## Credits and License

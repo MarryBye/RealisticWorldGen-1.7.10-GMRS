@@ -33,6 +33,10 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     /** Mask value where the beach reaches its full height; below it the coast slopes into the sea. */
     public static final float COAST_CREST = 1.0f;
 
+    /** Cell size of continent biome regions; deliberately large so continents get broad coherent biomes. */
+    private static final double CONTINENT_BIOME_SCALE = 950.0D;
+    private static final long ISLAND_BIOME_SALT = 0x243F6A8885A308D3L;
+
     private List<BiomeGenBase> biomesToSpawnIn;
 
     private NoiseGenerator perlin;
@@ -88,6 +92,14 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         @Override
         protected float[] initialValue() {
             return new float[2];
+        }
+    };
+
+    private final ThreadLocal<float[]> islandScratch = new ThreadLocal<float[]>() {
+
+        @Override
+        protected float[] initialValue() {
+            return new float[7];
         }
     };
 
@@ -318,80 +330,152 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         }
 
         float[] climate = climateScratch.get();
-        climateLayer.sampleClimate(par1, par2, climate);
-        float temp = climate[0];
-        int tempBand = ClimateLayer.temperatureBand(temp);
-        int humBand = ClimateLayer.humidityBand(climate[1]);
-
         RealisticBiomeBase output;
+
         if (ConfigRWG.enableIslandWorld) {
             if (ocean < SHALLOW_OCEAN_MAX) {
-                boolean deep = ocean < DEEP_OCEAN_MAX;
-                output = selectOceanBiome(tempBand, deep);
+                climateLayer.sampleClimate(par1, par2, climate);
+                int tempBand = ClimateLayer.temperatureBand(climate[0]);
+                output = selectOceanBiome(tempBand, ocean < DEEP_OCEAN_MAX);
                 cache.keys[slot] = coords;
                 cache.values[slot] = output;
                 return output;
             }
             if (ocean <= COAST_MAX) {
+                climateLayer.sampleClimate(par1, par2, climate);
+                int tempBand = ClimateLayer.temperatureBand(climate[0]);
+                int humBand = ClimateLayer.humidityBand(climate[1]);
                 output = selectCoastBiome(tempBand, humBand);
+                cache.keys[slot] = coords;
+                cache.values[slot] = output;
+                return output;
+            }
+
+            // Small grid islands own a small, coherent set of biomes chosen from their center's climate band.
+            // Each site covers one large contiguous Voronoi region instead of sprinkling tiny biome patches.
+            float[] island = islandScratch.get();
+            if (islandLayer.sampleIsland(par1, par2, island)) {
+                int centerX = Math.round(island[0]);
+                int centerZ = Math.round(island[1]);
+                climateLayer.sampleClimate(centerX, centerZ, climate);
+                float temp = climate[0];
+                int tempBand = ClimateLayer.temperatureBand(temp);
+                int humBand = ClimateLayer.humidityBand(climate[1]);
+                output = selectIslandBiome(
+                    tempBand,
+                    temp,
+                    humBand,
+                    Math.round(island[5]),
+                    Math.round(island[6]),
+                    Math.round(island[3]));
                 cache.keys[slot] = coords;
                 cache.values[slot] = output;
                 return output;
             }
         }
 
-        float s = smallEnabled ? (biomecell.noise(par1 / 140D, par2 / 140D, 1D) * 0.5f) + 0.5f : 0f;
+        climateLayer.sampleClimate(par1, par2, climate);
+        float temp = climate[0];
+        int tempBand = ClimateLayer.temperatureBand(temp);
+        int humBand = ClimateLayer.humidityBand(climate[1]);
+
         RealisticBiomeBase smallCandidate = null;
-        if (smallEnabled && s > 0.975f) {
-            float h = (s - 0.975f) * 40f;
-            h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
-            RealisticBiomeBase cand = biomes_small.get((int) (h * biomes_smallLength));
-            // Keep warm rare patches out of frozen polar caps so climate remains coherent.
-            if (tempBand != ClimateLayer.BAND_FROZEN || cand.baseBiome == null || cand.baseBiome.temperature < 0.45f) {
-                smallCandidate = cand;
+        if (smallEnabled) {
+            float s = (biomecell.noise(par1 / 140D, par2 / 140D, 1D) * 0.5f) + 0.5f;
+            if (s > 0.975f) {
+                float h = (s - 0.975f) * 40f;
+                h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
+                RealisticBiomeBase cand = biomes_small.get((int) (h * biomes_smallLength));
+                // Keep warm rare patches out of frozen polar caps so climate remains coherent.
+                if (tempBand != ClimateLayer.BAND_FROZEN || cand.baseBiome == null
+                    || cand.baseBiome.temperature < 0.45f) {
+                    smallCandidate = cand;
+                }
             }
         }
 
         if (smallCandidate != null) {
             output = smallCandidate;
         } else {
-            float h = (biomecell.noise(par1 / 450D, par2 / 450D, 1D) * 0.5f) + 0.5f;
+            ArrayList<RealisticBiomeBase> pool = landBiomePool(tempBand, temp, humBand);
+            float h = (biomecell.noise(par1 / CONTINENT_BIOME_SCALE, par2 / CONTINENT_BIOME_SCALE, 1D) * 0.5f) + 0.5f;
             h = h < 0f ? 0f : h >= 0.9999999f ? 0.9999999f : h;
-
-            switch (tempBand) {
-                case ClimateLayer.BAND_FROZEN:
-                    output = biomes_snow.get((int) (h * biomes_snowLength));
-                    break;
-                case ClimateLayer.BAND_COLD:
-                    if (temp < -0.32f && biomes_coldSnowyLength > 0) {
-                        output = biomes_cold_snowy.get((int) (h * biomes_coldSnowyLength));
-                    } else {
-                        output = biomes_cold.get((int) (h * biomes_coldLength));
-                    }
-                    break;
-                case ClimateLayer.BAND_TEMPERATE:
-                    output = biomes_temperate.get((int) (h * biomes_temperateLength));
-                    break;
-                case ClimateLayer.BAND_WARM:
-                    if (humBand >= 3 && biomes_wetLength > 0) {
-                        output = biomes_wet.get((int) (h * biomes_wetLength));
-                    } else {
-                        output = biomes_warm_dry.get((int) (h * biomes_warmDryLength));
-                    }
-                    break;
-                default: // BAND_HOT
-                    if (humBand >= 4 && biomes_hotHumidLength > 0) {
-                        output = biomes_hot_humid.get((int) (h * biomes_hotHumidLength));
-                    } else {
-                        output = biomes_hot.get((int) (h * biomes_hotLength));
-                    }
-                    break;
-            }
+            output = pool.get((int) (h * pool.size()));
         }
 
         cache.keys[slot] = coords;
         cache.values[slot] = output;
         return output;
+    }
+
+    /** Selects the climate-coherent land biome pool used by continents and island sites. */
+    private ArrayList<RealisticBiomeBase> landBiomePool(int tempBand, float temp, int humBand) {
+        switch (tempBand) {
+            case ClimateLayer.BAND_FROZEN:
+                return biomes_snow;
+            case ClimateLayer.BAND_COLD:
+                if (temp < -0.32f && biomes_coldSnowyLength > 0) {
+                    return biomes_cold_snowy;
+                }
+                return biomes_cold;
+            case ClimateLayer.BAND_TEMPERATE:
+                return biomes_temperate;
+            case ClimateLayer.BAND_WARM:
+                if (humBand >= 3 && biomes_wetLength > 0) {
+                    return biomes_wet;
+                }
+                return biomes_warm_dry;
+            default: // BAND_HOT
+                if (humBand >= 4 && biomes_hotHumidLength > 0) {
+                    return biomes_hot_humid;
+                }
+                return biomes_hot;
+        }
+    }
+
+    /**
+     * Picks a distinct biome for site {@code siteIndex} of an island from the pool of its center climate band.
+     * Sites 0..2 hash independently and resolve collisions deterministically against earlier sites, so an island
+     * receives exactly 1..islandBiomeCount different, climate-compatible biomes.
+     */
+    private RealisticBiomeBase selectIslandBiome(int tempBand, float temp, int humBand, int cellX, int cellZ,
+        int siteIndex) {
+        ArrayList<RealisticBiomeBase> pool = landBiomePool(tempBand, temp, humBand);
+        int size = pool.size();
+        if (size <= 1) {
+            return pool.get(0);
+        }
+        int lastSite = Math.max(0, Math.min(2, siteIndex));
+        int[] used = new int[3];
+        int usedCount = 0;
+        int chosen = 0;
+        for (int i = 0; i <= lastSite; i++) {
+            float h = IslandLayer.unitHash(cellX, cellZ, ISLAND_BIOME_SALT + i * 0x9E3779B97F4A7C15L);
+            int idx = (int) (h * size);
+            if (idx >= size) {
+                idx = size - 1;
+            }
+            int guard = 0;
+            while (guard < size && isUsedIndex(used, usedCount, idx)) {
+                idx++;
+                if (idx >= size) {
+                    idx = 0;
+                }
+                guard++;
+            }
+            used[usedCount++] = idx;
+            chosen = idx;
+        }
+        return pool.get(chosen);
+    }
+
+    private static boolean isUsedIndex(int[] used, int usedCount, int index) {
+        for (int i = 0; i < usedCount; i++) {
+            if (used[i] == index) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -67,13 +67,23 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             20);
         builder.integer(
             world,
+            "config.rwg.islandSizeScale",
+            "config.rwg.islandSizeScale.tooltip",
+            () -> ConfigRWG.islandSizeScale,
+            value -> ConfigRWG.islandSizeScale = value,
+            100,
+            25,
+            300,
+            5);
+        builder.integer(
+            world,
             "config.rwg.islandDistance",
             "config.rwg.islandDistance.tooltip",
             () -> ConfigRWG.islandDistance,
             value -> ConfigRWG.islandDistance = value,
-            480,
-            200,
-            6000,
+            800,
+            300,
+            8000,
             50);
         builder.integer(
             world,
@@ -95,6 +105,16 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             0,
             100,
             5);
+        builder.integer(
+            world,
+            "config.rwg.islandBiomeCount",
+            "config.rwg.islandBiomeCount.tooltip",
+            () -> ConfigRWG.islandBiomeCount,
+            value -> ConfigRWG.islandBiomeCount = value,
+            3,
+            1,
+            3,
+            1);
         builder.integer(
             world,
             "config.rwg.coastWidth",
@@ -138,13 +158,6 @@ public class RwgConfigProvider implements ConfigScreenProvider {
 
         ConfigCategory generation = builder
             .category("generation", "config.rwg.category.generation", UiIcons.DIAMOND_ORE);
-        builder.bool(
-            generation,
-            "config.rwg.generateCaves",
-            "config.rwg.generateCaves.tooltip",
-            () -> ConfigRWG.generateCaves,
-            value -> ConfigRWG.generateCaves = value,
-            true);
         builder.bool(
             generation,
             "config.rwg.generateMineshafts",
@@ -223,6 +236,13 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.aquaCompat.tooltip",
             () -> ConfigRWG.aquaCompat,
             value -> ConfigRWG.aquaCompat = value,
+            true);
+        builder.bool(
+            compat,
+            "config.rwg.immersiveCavegenCompat",
+            "config.rwg.immersiveCavegenCompat.tooltip",
+            () -> ConfigRWG.immersiveCavegenCompat,
+            value -> ConfigRWG.immersiveCavegenCompat = value,
             true);
 
         ConfigCategory biomes = builder.category("biomes", "config.rwg.category.biomes", UiIcons.GRASS);

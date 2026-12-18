@@ -33,8 +33,12 @@ config.rwg.landCoverage=Land coverage
 config.rwg.landCoverage.tooltip=Approximate percentage of the world covered by continents before small islands are added.
 config.rwg.islandSize=Island size
 config.rwg.islandSize.tooltip=Approximate diameter of a small island in blocks. 0 disables small islands.
-config.rwg.islandDistance=Island distance
-config.rwg.islandDistance.tooltip=Average distance between small island centers in blocks.
+config.rwg.islandSizeScale=Island size scale
+config.rwg.islandSizeScale.tooltip=Scales all small islands relative to Island size (100 = normal, 50 = half size, 200 = double size).
+config.rwg.islandDistance=Island spacing
+config.rwg.islandDistance.tooltip=Average distance between small island centers in blocks. Larger values leave more open ocean between islands.
+config.rwg.islandBiomeCount=Island biomes
+config.rwg.islandBiomeCount.tooltip=Maximum number of biomes on each small island (1-3). Small islands use fewer biomes.
 config.rwg.islandDensity=Island density
 config.rwg.islandDensity.tooltip=Percentage of island grid cells that actually contain an island.
 config.rwg.islandSizeVariation=Island size variation
@@ -48,8 +52,6 @@ config.rwg.oceanClimateVariation.tooltip=Scales climate zone frequency from vani
 config.rwg.seaLevel=Sea level
 config.rwg.seaLevel.tooltip=Water surface height. 63 is the vanilla sea level.
 
-config.rwg.generateCaves=Caves
-config.rwg.generateCaves.tooltip=Generate RWG caves.
 config.rwg.generateMineshafts=Mineshafts
 config.rwg.generateMineshafts.tooltip=Generate mineshafts.
 config.rwg.generateVillages=Villages
@@ -73,6 +75,8 @@ config.rwg.neorismCompat=Neorism compatibility
 config.rwg.neorismCompat.tooltip=Generate the Neorism Vampire Forest as a cold-band RWG land biome when Neorism is installed.
 config.rwg.aquaCompat=Aqua Acrobatics compatibility
 config.rwg.aquaCompat.tooltip=Use Aqua Acrobatics ocean biomes (warm, lukewarm, normal, cold, frozen and deep variants) for RWG oceans.
+config.rwg.immersiveCavegenCompat=Immersive Cavegen compatibility
+config.rwg.immersiveCavegenCompat.tooltip=Adapt RWG biome cave styles and ocean flooded caves to Immersive Cavegen when installed. Original caves remain when it is absent.
 
 config.rwg.biome.tooltip=Biome ID. Applies after a game restart and only to worlds created afterwards.
 config.rwg.biome.iceRiver=Ice River
