@@ -103,6 +103,14 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         }
     };
 
+    private final ThreadLocal<float[]> smallScratch = new ThreadLocal<float[]>() {
+
+        @Override
+        protected float[] initialValue() {
+            return new float[7];
+        }
+    };
+
     protected ChunkManagerRealistic() {
         this.biomesToSpawnIn = new ArrayList<BiomeGenBase>();
         if (RWGBiomes.baseTemperateForest != null) this.biomesToSpawnIn.add(RWGBiomes.baseTemperateForest);
@@ -341,18 +349,34 @@ public class ChunkManagerRealistic extends WorldChunkManager {
                 cache.values[slot] = output;
                 return output;
             }
-            if (ocean <= COAST_MAX) {
-                climateLayer.sampleClimate(par1, par2, climate);
-                int tempBand = ClimateLayer.temperatureBand(climate[0]);
+
+            // Tiny open-ocean islands are their own separate layer with their own biome budget (default 1).
+            float[] small = smallScratch.get();
+            if (islandLayer.sampleSmallIsland(par1, par2, small)) {
+                int centerX = Math.round(small[0]);
+                int centerZ = Math.round(small[1]);
+                climateLayer.sampleClimate(centerX, centerZ, climate);
+                float temp = climate[0];
+                int tempBand = ClimateLayer.temperatureBand(temp);
                 int humBand = ClimateLayer.humidityBand(climate[1]);
-                output = selectCoastBiome(tempBand, humBand);
+                int budget = islandLayer.getSmallIslandBiomeCount();
+                int cellX = Math.round(small[5]);
+                int cellZ = Math.round(small[6]);
+                if (budget <= 1) {
+                    // A single-biome islet uses that biome across its whole shore and interior.
+                    output = selectIslandBiome(tempBand, temp, humBand, cellX, cellZ, 0);
+                } else if (ocean <= COAST_MAX) {
+                    output = selectCoastBiome(tempBand, humBand);
+                } else {
+                    output = selectIslandBiome(tempBand, temp, humBand, cellX, cellZ, Math.round(small[3]));
+                }
                 cache.keys[slot] = coords;
                 cache.values[slot] = output;
                 return output;
             }
 
-            // Small grid islands own a small, coherent set of biomes chosen from their center's climate band.
-            // Each site covers one large contiguous Voronoi region instead of sprinkling tiny biome patches.
+            // Main islands own a small, coherent set of biomes chosen from their center's climate band. The coast
+            // ring is a single fixed biome per island and counts against the same total budget.
             float[] island = islandScratch.get();
             if (islandLayer.sampleIsland(par1, par2, island)) {
                 int centerX = Math.round(island[0]);
@@ -361,13 +385,25 @@ public class ChunkManagerRealistic extends WorldChunkManager {
                 float temp = climate[0];
                 int tempBand = ClimateLayer.temperatureBand(temp);
                 int humBand = ClimateLayer.humidityBand(climate[1]);
-                output = selectIslandBiome(
-                    tempBand,
-                    temp,
-                    humBand,
-                    Math.round(island[5]),
-                    Math.round(island[6]),
-                    Math.round(island[3]));
+                int budget = islandLayer.getIslandBiomeCount();
+                int cellX = Math.round(island[5]);
+                int cellZ = Math.round(island[6]);
+                if (budget <= 1) {
+                    output = selectIslandBiome(tempBand, temp, humBand, cellX, cellZ, 0);
+                } else if (ocean <= COAST_MAX) {
+                    output = selectCoastBiome(tempBand, humBand);
+                } else {
+                    output = selectIslandBiome(tempBand, temp, humBand, cellX, cellZ, Math.round(island[3]));
+                }
+                cache.keys[slot] = coords;
+                cache.values[slot] = output;
+                return output;
+            }
+            if (ocean <= COAST_MAX) {
+                climateLayer.sampleClimate(par1, par2, climate);
+                int tempBand = ClimateLayer.temperatureBand(climate[0]);
+                int humBand = ClimateLayer.humidityBand(climate[1]);
+                output = selectCoastBiome(tempBand, humBand);
                 cache.keys[slot] = coords;
                 cache.values[slot] = output;
                 return output;
@@ -525,7 +561,37 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         if (!ConfigRWG.enableIslandWorld || ocean > SHALLOW_OCEAN_MAX) {
             h = calculateRiver(x, y, riverStrength, h);
         }
+        if (isSmallIslandColumn(x, y, ocean)) {
+            h = getSmallIslandHeight(x, y, ocean);
+        }
         return applyCoastProfile(x, y, h, ocean);
+    }
+
+    /** True when this column is part of a tiny open-ocean island. */
+    public boolean isSmallIslandColumn(int x, int z, float ocean) {
+        return ConfigRWG.enableIslandWorld && ocean >= SHALLOW_OCEAN_MAX && islandLayer.isSmallIslandColumn(x, z);
+    }
+
+    /**
+     * Gentle low islet height profile for tiny open-ocean islands. Their mask value determines the rise above sea
+     * level, keeping the islets small and visible regardless of the chosen biome's full-size mountain noise.
+     */
+    public float getSmallIslandHeight(int x, int z, float ocean) {
+        float signed = ocean - 1.0F;
+        if (signed < -(1.0F - SHALLOW_OCEAN_MAX)) {
+            signed = -(1.0F - SHALLOW_OCEAN_MAX);
+        }
+        if (signed > 1.0F) {
+            signed = 1.0F;
+        }
+        float relief = perlin.noise2(x / 17.0F, z / 17.0F) * 1.4F + perlin.noise2(x / 7.0F, z / 7.0F) * 0.5F;
+        if (relief > 1.8F) {
+            relief = 1.8F;
+        } else if (relief < -1.8F) {
+            relief = -1.8F;
+        }
+        float mask = Math.max(0.25F, Math.min(1.0F, signed + 0.5F));
+        return ConfigRWG.seaLevel + 3.0F + signed * 7.0F + relief * mask;
     }
 
     public float getNoiseWithRiverOceanAt(int x, int y, float river, float ocean) {

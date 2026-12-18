@@ -12,16 +12,20 @@ import rwg.util.NoiseGenerator;
  *
  * <p>
  * The original RWG generator always produced land and only varied the terrain height. This layer makes water the
- * default and carves land out of it: low-frequency warped continents plus bounded-jitter Voronoi island cells. Each
- * island has a deterministic, non-circular shape (rotated ellipse, warped coastline, asymmetric lobes and an optional
- * bay) and is capped so it can never touch a neighbour or a continent. The returned value uses the convention the
- * existing RWG coast biomes already expect: 0 is deep ocean, 1 is the shoreline and 2 is inland.
+ * default and carves land out of it: low-frequency warped continents, bounded-jitter Voronoi islands and a separate
+ * grid of tiny open-ocean islets. Each island has a deterministic, non-circular shape (rotated ellipse, warped
+ * coastline, asymmetric lobes and an optional bay); main islands are capped so they never touch a neighbour or a
+ * continent, and tiny islands are placed only in open ocean well away from continents and main islands. The returned
+ * value uses the convention the existing RWG coast biomes already expect: 0 is deep ocean, 1 is the shoreline and 2
+ * is inland.
  *
  * <p>
- * Island cells also carry the biome partition metadata used by {@code ChunkManagerRealistic}: an island is divided
- * into 1 to {@code islandBiomeCount} (capped at 3) large contiguous regions via deterministic site points, so an
- * island has a small, coherent set of biomes instead of dozens of tiny patches. Per-thread caches keep lookups safe
- * under concurrent chunk-meshing and map-mod queries.
+ * Island cells also carry biome partition metadata used by {@code ChunkManagerRealistic}: main islands are divided
+ * into large contiguous interior regions via deterministic site points, while tiny islands form their own separate
+ * layer with a separate biome limit ({@code smallIslandBiomeCount}, default 1). The coast ring of a multi-biome island
+ * is fixed by the island center's climate band and counts as one of that island's biomes, so an island never exceeds
+ * its configured total biome limit. Per-thread caches keep lookups safe under concurrent chunk-meshing and map-mod
+ * queries.
  */
 public final class IslandLayer {
 
@@ -46,7 +50,7 @@ public final class IslandLayer {
     /** Amplifies Perlin noise for shape perturbation and clamps it so the overlap bound stays valid. */
     private static final float SHAPE_NOISE_GAIN = 2.0F;
 
-    /** Small islands start this far into the open sea and reach full strength after the range. */
+    /** Main islands start this far into the open sea and reach full strength after the range. */
     private static final float SEA_GAP_START = 0.50F;
     private static final float SEA_GAP_RANGE = 0.80F;
 
@@ -60,6 +64,19 @@ public final class IslandLayer {
     private static final float WARP_FRAC = 0.22F;
     private static final float WARP_VECTOR_MAX = 0.32F;
 
+    // Tiny open-ocean islets are a separate layer on their own fixed grid, independent of main island spacing.
+    private static final int SMALL_ISLAND_SPACING = 300;
+    private static final float SMALL_ISLAND_JITTER = 0.22F;
+    private static final float SMALL_ISLAND_BAND = 16.0F;
+    private static final float SMALL_ISLAND_MIN_RADIUS = 10.0F;
+    private static final float SMALL_ISLAND_RADIUS_RANGE = 10.0F;
+    private static final float SMALL_ISLAND_MIN_ASPECT = 0.55F;
+    private static final float SMALL_ISLAND_MAX_ASPECT = 0.85F;
+    /** Signed mask value below the shallow shoreline threshold; tiny-island biome columns must stay above this. */
+    private static final float SHALLOW_SIGNED_MIN = -(1.0F - SHALLOW_OCEAN_MAX);
+    /** Extra signed-mask margin so bilinear ocean interpolation never falls through to a global coast biome. */
+    private static final float SMALL_ISLAND_SAMPLE_MARGIN = 0.30F;
+
     // Deterministic per-cell salts.
     private static final long SALT_PRESENCE = 0x517CC1B727220A95L;
     private static final long SALT_SIZE = 0xA54FF53A5F1D36F1L;
@@ -71,21 +88,28 @@ public final class IslandLayer {
     private static final long SALT_SHAPE_D = 0xCBBB9D5DC1059ED8L;
     private static final long SALT_BAY = 0x629A292A367CD507L;
     private static final long SALT_SITE_COUNT = 0x510E527FADE682D1L;
+    private static final long SMALL_SALT = 0x6C62272E07BB0142L;
 
     private final NoiseGenerator perlin;
     private final long islandSeed;
     private final long islandSeedOffset;
+    private final long smallSeed;
+    private final long smallSeedOffset;
     private final boolean islandActive;
+    private final boolean smallIslandActive;
     private final float continentSize;
     private final float islandSize;
     private final int islandDistance;
     private final float islandSizeScale;
     private final int islandBiomeCount;
+    private final int smallIslandBiomeCount;
     private final float islandDensity;
     private final float islandSizeVariation;
+    private final float smallIslandDensity;
     private final float continentThreshold;
     private final float continentBand;
     private final float islandBand;
+    private final float smallOpenOceanGap;
 
     private final ThreadLocal<GridCache> gridCache = new ThreadLocal<GridCache>() {
 
@@ -99,6 +123,8 @@ public final class IslandLayer {
         this.perlin = perlin;
         this.islandSeed = seed ^ 0x6A09E667F3BCC909L;
         this.islandSeedOffset = new Random(this.islandSeed).nextLong();
+        this.smallSeed = seed ^ 0x3C6EF372FE94F82BL;
+        this.smallSeedOffset = new Random(this.smallSeed).nextLong();
 
         // Snapshot world-creation config values so live Config UI edits never create mixed-threshold seams.
         this.continentSize = Math.max(300.0F, ConfigRWG.continentSize);
@@ -106,15 +132,33 @@ public final class IslandLayer {
         this.islandSizeScale = Math.max(25, Math.min(300, ConfigRWG.islandSizeScale)) / 100.0F;
         this.islandDistance = Math.max(0, ConfigRWG.islandDistance);
         this.islandBiomeCount = Math.max(1, Math.min(3, ConfigRWG.islandBiomeCount));
+        this.smallIslandBiomeCount = Math.max(1, Math.min(3, ConfigRWG.smallIslandBiomeCount));
         this.islandDensity = Math.max(0.0F, Math.min(100.0F, ConfigRWG.islandDensity)) / 100.0F;
+        this.smallIslandDensity = Math.max(0.0F, Math.min(100.0F, ConfigRWG.smallIslandDensity)) / 100.0F;
         this.islandSizeVariation = Math.max(0.0F, Math.min(100.0F, ConfigRWG.islandSizeVariation)) / 100.0F;
         float coastWidth = Math.max(8.0F, ConfigRWG.coastWidth);
 
         this.islandActive = islandSize > 0.0F && islandDistance > 0 && islandDensity > 0.0F;
+        this.smallIslandActive = smallIslandDensity > 0.0F;
         this.continentThreshold = sampleContinentThreshold();
         this.continentBand = Math.max(0.005F, coastWidth / this.continentSize);
         // Island field is already measured in blocks (radius minus distance), so its band is a block width too.
         this.islandBand = coastWidth;
+        float minSmallSqrtAspect = (float) Math.sqrt(SMALL_ISLAND_MIN_ASPECT);
+        float maxSmallShapeExtent = (SMALL_ISLAND_MIN_RADIUS + SMALL_ISLAND_RADIUS_RANGE)
+            * ((1.0F + MOD_MAX) / minSmallSqrtAspect + WARP_VECTOR_MAX);
+        float maxSmallVisibleExtent = maxSmallShapeExtent
+            + (-SHALLOW_SIGNED_MIN + SMALL_ISLAND_SAMPLE_MARGIN) * SMALL_ISLAND_BAND / minSmallSqrtAspect
+            + 1.0F;
+        this.smallOpenOceanGap = 0.90F + maxSmallVisibleExtent / islandBand;
+    }
+
+    public int getIslandBiomeCount() {
+        return islandBiomeCount;
+    }
+
+    public int getSmallIslandBiomeCount() {
+        return smallIslandBiomeCount;
     }
 
     /**
@@ -163,6 +207,10 @@ public final class IslandLayer {
             + perlin.noise2(warpedX / (continentSize * 0.085F), warpedZ / (continentSize * 0.085F)) * 0.05F;
     }
 
+    private float continentSigned(int x, int z) {
+        return (continentField(x, z) - continentThreshold) / continentBand;
+    }
+
     /**
      * Returns the sea/land mask for the column: 0 deep ocean, 1 shoreline, 2 inland. Evaluated on a 4-block grid with
      * bilinear interpolation and a fixed-size zero-GC per-thread cache, cutting Voronoi cost by ~12x while staying
@@ -199,98 +247,34 @@ public final class IslandLayer {
     }
 
     private void evaluateOceanExact(int x, int z, GridCache c, int slot) {
-        float continent = (continentField(x, z) - continentThreshold) / continentBand;
-        float island = -1.0F;
+        float continent = continentSigned(x, z);
+
+        int[] cellScratch = c.cellScratch;
+        float island = mainIslandField(x, z, continent, cellScratch);
+        int islandCellX = cellScratch[0];
+        int islandCellZ = cellScratch[1];
         byte kind = 0;
         int winnerCellX = 0;
         int winnerCellZ = 0;
+        if (islandCellX != Integer.MIN_VALUE && island > continent) {
+            kind = 1;
+            winnerCellX = islandCellX;
+            winnerCellZ = islandCellZ;
+        }
 
-        if (islandActive) {
-            double cellSize = islandDistance;
-            double cellX = x / cellSize;
-            double cellZ = z / cellSize;
-            int xInt = (int) Math.floor(cellX);
-            int zInt = (int) Math.floor(cellZ);
-
-            double minDistSq = Double.MAX_VALUE;
-            int bestCellX = xInt;
-            int bestCellZ = zInt;
-            double bestCenterCellX = xInt;
-            double bestCenterCellZ = zInt;
-
-            // Bounded jitter (<= 0.10 cell) keeps the nearest center inside this 3x3 neighbourhood.
-            for (int zCur = zInt - 1; zCur <= zInt + 1; zCur++) {
-                for (int xCur = xInt - 1; xCur <= xInt + 1; xCur++) {
-                    double xPos = xCur + CellNoise.valueNoise2D(xCur, zCur, islandSeed) * ISLAND_JITTER;
-                    double zPos = zCur + CellNoise.valueNoise2D(xCur, zCur, islandSeedOffset) * ISLAND_JITTER;
-                    double dx = xPos - cellX;
-                    double dz = zPos - cellZ;
-                    double dSq = dx * dx + dz * dz;
-                    if (dSq < minDistSq) {
-                        minDistSq = dSq;
-                        bestCellX = xCur;
-                        bestCellZ = zCur;
-                        bestCenterCellX = xPos;
-                        bestCenterCellZ = zPos;
-                    }
-                }
-            }
-
-            float presenceHash = cellUnitHash(bestCellX, bestCellZ, SALT_PRESENCE);
-            float seaDistance = -continent;
-            if (presenceHash <= islandDensity && seaDistance > SEA_GAP_START) {
-                // Smooth water gap between small islands and the continental shoreline.
-                float gap = (seaDistance - SEA_GAP_START) / SEA_GAP_RANGE;
-                gap = gap < 0.0F ? 0.0F : (gap > 1.0F ? 1.0F : gap);
-                gap = gap * gap * (3.0F - 2.0F * gap);
-
-                float aspect = cellAspect(bestCellX, bestCellZ);
-                float baseRadius = cellBaseRadius(bestCellX, bestCellZ, aspect);
-                float centerX = (float) (bestCenterCellX * cellSize);
-                float centerZ = (float) (bestCenterCellZ * cellSize);
-                float rotation = cellRotation(bestCellX, bestCellZ);
-                float cos = (float) Math.cos(rotation);
-                float sin = (float) Math.sin(rotation);
-
-                float dx = x - centerX;
-                float dz = z - centerZ;
-                float coarseScale = baseRadius * 1.45F + 28.0F;
-                float fineScale = baseRadius * 0.5F + 10.0F;
-                float ox = bestCellX * 19.37F;
-                float oz = bestCellZ * 23.11F;
-
-                float n1x = perlin.noise2(x / coarseScale + ox + 13.7F, z / coarseScale + oz - 21.3F);
-                float n2x = perlin.noise2(x / fineScale + ox - 5.1F, z / fineScale + oz + 9.7F);
-                float warpX = clampNoise(n1x * 0.68F + n2x * 0.32F) * (baseRadius * WARP_FRAC);
-                float n1z = perlin.noise2(x / coarseScale + ox - 27.1F, z / coarseScale + oz + 11.9F);
-                float n2z = perlin.noise2(x / fineScale + ox + 8.3F, z / fineScale + oz + 17.1F);
-                float warpZ = clampNoise(n1z * 0.68F + n2z * 0.32F) * (baseRadius * WARP_FRAC);
-
-                float wx = dx + warpX;
-                float wz = dz + warpZ;
-                float lx = wx * cos + wz * sin;
-                float lz = -wx * sin + wz * cos;
-
-                float sqrtAspect = (float) Math.sqrt(aspect);
-                float semiMajor = baseRadius / sqrtAspect;
-                float semiMinor = baseRadius * sqrtAspect;
-                float nx = lx / semiMajor;
-                float nz = lz / semiMinor;
-                float rNorm = (float) Math.sqrt(nx * nx + nz * nz);
-                float theta = (float) Math.atan2(lz, lx);
-                float modulation = islandModulation(theta, bestCellX, bestCellZ);
-
-                float signed = ((1.0F + modulation - rNorm) * baseRadius) / islandBand;
-                island = signed * gap - (1.0F - gap);
-                if (island > continent) {
-                    kind = 1;
-                    winnerCellX = bestCellX;
-                    winnerCellZ = bestCellZ;
+        float signedLand = Math.max(continent, island);
+        if (smallIslandActive) {
+            int scx = Math.floorDiv(x, SMALL_ISLAND_SPACING);
+            int scz = Math.floorDiv(z, SMALL_ISLAND_SPACING);
+            SmallCell small = smallCell(c, scx, scz);
+            if (small.present) {
+                float smallField = smallIslandField(x, z, small, scx, scz);
+                if (smallField > signedLand) {
+                    signedLand = smallField;
                 }
             }
         }
 
-        float signedLand = Math.max(continent, island);
         float ocean = 1.0F + signedLand;
         ocean = ocean < 0.0F ? 0.0F : (ocean > 2.0F ? 2.0F : ocean);
         c.values[slot] = ocean;
@@ -300,7 +284,100 @@ public final class IslandLayer {
     }
 
     /**
-     * Returns whether this column belongs to a small grid island and, if so, fills {@code out} with its biome
+     * Evaluates the main grid-island field at block column (x,z). {@code winnerCell[0]} is set to
+     * {@link Integer#MIN_VALUE} when no island affects the column; otherwise it holds the winning cell coordinates
+     * and the returned value is the island's signed mask field (which may still be below the continent field).
+     */
+    private float mainIslandField(int x, int z, float continent, int[] winnerCell) {
+        winnerCell[0] = Integer.MIN_VALUE;
+        winnerCell[1] = 0;
+        if (!islandActive) {
+            return -1.0F;
+        }
+        double cellSize = islandDistance;
+        double cellX = x / cellSize;
+        double cellZ = z / cellSize;
+        int xInt = (int) Math.floor(cellX);
+        int zInt = (int) Math.floor(cellZ);
+
+        double minDistSq = Double.MAX_VALUE;
+        int bestCellX = xInt;
+        int bestCellZ = zInt;
+        double bestCenterCellX = xInt;
+        double bestCenterCellZ = zInt;
+
+        // Bounded jitter (<= 0.10 cell) keeps the nearest center inside this 3x3 neighbourhood.
+        for (int zCur = zInt - 1; zCur <= zInt + 1; zCur++) {
+            for (int xCur = xInt - 1; xCur <= xInt + 1; xCur++) {
+                double xPos = xCur + CellNoise.valueNoise2D(xCur, zCur, islandSeed) * ISLAND_JITTER;
+                double zPos = zCur + CellNoise.valueNoise2D(xCur, zCur, islandSeedOffset) * ISLAND_JITTER;
+                double dx = xPos - cellX;
+                double dz = zPos - cellZ;
+                double dSq = dx * dx + dz * dz;
+                if (dSq < minDistSq) {
+                    minDistSq = dSq;
+                    bestCellX = xCur;
+                    bestCellZ = zCur;
+                    bestCenterCellX = xPos;
+                    bestCenterCellZ = zPos;
+                }
+            }
+        }
+
+        float presenceHash = cellUnitHash(bestCellX, bestCellZ, SALT_PRESENCE);
+        float seaDistance = -continent;
+        if (presenceHash > islandDensity || seaDistance <= SEA_GAP_START) {
+            return -1.0F;
+        }
+        // Smooth water gap between small islands and the continental shoreline.
+        float gap = (seaDistance - SEA_GAP_START) / SEA_GAP_RANGE;
+        gap = gap < 0.0F ? 0.0F : (gap > 1.0F ? 1.0F : gap);
+        gap = gap * gap * (3.0F - 2.0F * gap);
+
+        float aspect = cellAspect(bestCellX, bestCellZ);
+        float baseRadius = cellBaseRadius(bestCellX, bestCellZ, aspect);
+        float centerX = (float) (bestCenterCellX * cellSize);
+        float centerZ = (float) (bestCenterCellZ * cellSize);
+        float rotation = cellRotation(bestCellX, bestCellZ);
+        float cos = (float) Math.cos(rotation);
+        float sin = (float) Math.sin(rotation);
+
+        float dx = x - centerX;
+        float dz = z - centerZ;
+        float coarseScale = baseRadius * 1.45F + 28.0F;
+        float fineScale = baseRadius * 0.5F + 10.0F;
+        float ox = bestCellX * 19.37F;
+        float oz = bestCellZ * 23.11F;
+
+        float n1x = perlin.noise2(x / coarseScale + ox + 13.7F, z / coarseScale + oz - 21.3F);
+        float n2x = perlin.noise2(x / fineScale + ox - 5.1F, z / fineScale + oz + 9.7F);
+        float warpX = clampNoise(n1x * 0.68F + n2x * 0.32F) * (baseRadius * WARP_FRAC);
+        float n1z = perlin.noise2(x / coarseScale + ox - 27.1F, z / coarseScale + oz + 11.9F);
+        float n2z = perlin.noise2(x / fineScale + ox + 8.3F, z / fineScale + oz + 17.1F);
+        float warpZ = clampNoise(n1z * 0.68F + n2z * 0.32F) * (baseRadius * WARP_FRAC);
+
+        float wx = dx + warpX;
+        float wz = dz + warpZ;
+        float lx = wx * cos + wz * sin;
+        float lz = -wx * sin + wz * cos;
+
+        float sqrtAspect = (float) Math.sqrt(aspect);
+        float semiMajor = baseRadius / sqrtAspect;
+        float semiMinor = baseRadius * sqrtAspect;
+        float nx = lx / semiMajor;
+        float nz = lz / semiMinor;
+        float rNorm = (float) Math.sqrt(nx * nx + nz * nz);
+        float theta = (float) Math.atan2(lz, lx);
+        float modulation = islandModulation(theta, bestCellX, bestCellZ, 0L);
+
+        float signed = ((1.0F + modulation - rNorm) * baseRadius) / islandBand;
+        winnerCell[0] = bestCellX;
+        winnerCell[1] = bestCellZ;
+        return signed * gap - (1.0F - gap);
+    }
+
+    /**
+     * Returns whether this column belongs to a main grid island and, if so, fills {@code out} with its biome
      * partition metadata:
      *
      * <pre>
@@ -308,7 +385,7 @@ public final class IslandLayer {
      * out[1] = island center Z (block)
      * out[2] = island base radius (blocks)
      * out[3] = biome site index (0..out[4]-1)
-     * out[4] = biome site count (1..islandBiomeCount)
+     * out[4] = biome site count (1..islandBiomeCount-1 for multi-biome islands, 1 when the limit is 1)
      * out[5] = island cell X
      * out[6] = island cell Z
      * </pre>
@@ -353,6 +430,147 @@ public final class IslandLayer {
         return true;
     }
 
+    /**
+     * Returns whether this column belongs to a tiny open-ocean island and, if so, fills {@code out} with the same
+     * metadata layout as {@link #sampleIsland(int, int, float[])}. Tiny islands live in a separate grid layer and use
+     * {@code smallIslandBiomeCount}.
+     */
+    public boolean sampleSmallIsland(int x, int z, float[] out) {
+        return checkSmallIsland(x, z, out);
+    }
+
+    /** Fast boolean variant used by chunk terrain generation when no site metadata is needed. */
+    public boolean isSmallIslandColumn(int x, int z) {
+        return checkSmallIsland(x, z, null);
+    }
+
+    private boolean checkSmallIsland(int x, int z, float[] out) {
+        if (!smallIslandActive) {
+            return false;
+        }
+        GridCache c = gridCache.get();
+        int scx = Math.floorDiv(x, SMALL_ISLAND_SPACING);
+        int scz = Math.floorDiv(z, SMALL_ISLAND_SPACING);
+        SmallCell small = smallCell(c, scx, scz);
+        if (!small.present) {
+            return false;
+        }
+        float signed = smallIslandField(x, z, small, scx, scz);
+        if (signed < SHALLOW_SIGNED_MIN - SMALL_ISLAND_SAMPLE_MARGIN) {
+            return false;
+        }
+        if (out != null) {
+            float dx = x - small.centerX;
+            float dz = z - small.centerZ;
+            float lx = dx * small.cos + dz * small.sin;
+            float lz = -dx * small.sin + dz * small.cos;
+            int siteCount = smallSiteCount(scx, scz);
+            int siteIndex = nearestSite(lx, lz, small.baseRadius, siteCount);
+            out[0] = small.centerX;
+            out[1] = small.centerZ;
+            out[2] = small.baseRadius;
+            out[3] = siteIndex;
+            out[4] = siteCount;
+            out[5] = scx;
+            out[6] = scz;
+        }
+        return true;
+    }
+
+    private SmallCell smallCell(GridCache c, int scx, int scz) {
+        long key = (((long) scx) << 32) | (scz & 0xFFFFFFFFL);
+        int slot = ((scx * 73856093) ^ (scz * 19349663)) & GridCache.SMALL_MASK;
+        if (c.smallKeys[slot] != key) {
+            c.smallKeys[slot] = key;
+            SmallCell small = c.smallCells[slot];
+            if (small == null) {
+                small = new SmallCell();
+                c.smallCells[slot] = small;
+            }
+            populateSmallCell(c, small, scx, scz);
+        }
+        return c.smallCells[slot];
+    }
+
+    private void populateSmallCell(GridCache c, SmallCell small, int scx, int scz) {
+        small.present = false;
+        if (!smallIslandActive) {
+            return;
+        }
+        float presenceHash = cellUnitHash(scx, scz, SALT_PRESENCE ^ SMALL_SALT);
+        if (presenceHash > smallIslandDensity) {
+            return;
+        }
+        float centerX = (scx + 0.5F + (float) CellNoise.valueNoise2D(scx, scz, smallSeed) * SMALL_ISLAND_JITTER)
+            * SMALL_ISLAND_SPACING;
+        float centerZ = (scz + 0.5F + (float) CellNoise.valueNoise2D(scx, scz, smallSeedOffset) * SMALL_ISLAND_JITTER)
+            * SMALL_ISLAND_SPACING;
+
+        // Only grow tiny islets in genuinely open ocean, well away from continents and main islands.
+        int bx = (int) Math.floor(centerX + 0.5F);
+        int bz = (int) Math.floor(centerZ + 0.5F);
+        float continent = continentSigned(bx, bz);
+        float main = mainIslandField(bx, bz, continent, c.cellScratch);
+        int mainCellX = c.cellScratch[0];
+        float baseLand = continent;
+        if (mainCellX != Integer.MIN_VALUE && main > baseLand) {
+            baseLand = main;
+        }
+        if (baseLand > -smallOpenOceanGap) {
+            return;
+        }
+
+        small.centerX = centerX;
+        small.centerZ = centerZ;
+        small.aspect = SMALL_ISLAND_MIN_ASPECT
+            + (SMALL_ISLAND_MAX_ASPECT - SMALL_ISLAND_MIN_ASPECT) * cellUnitHash(scx, scz, SALT_ASPECT ^ SMALL_SALT);
+        small.rotation = cellUnitHash(scx, scz, SALT_ROTATION ^ SMALL_SALT) * 6.28318530718F;
+        small.cos = (float) Math.cos(small.rotation);
+        small.sin = (float) Math.sin(small.rotation);
+        small.baseRadius = SMALL_ISLAND_MIN_RADIUS
+            + SMALL_ISLAND_RADIUS_RANGE * cellUnitHash(scx, scz, SALT_SIZE ^ SMALL_SALT);
+        float sqrtAspect = (float) Math.sqrt(small.aspect);
+        small.semiMajor = small.baseRadius / sqrtAspect;
+        small.semiMinor = small.baseRadius * sqrtAspect;
+        float extentFactor = (1.0F + MOD_MAX) / sqrtAspect + WARP_VECTOR_MAX;
+        small.maxExtent = small.baseRadius * extentFactor + 1.25F * SMALL_ISLAND_BAND / sqrtAspect + 1.5F;
+        small.present = true;
+    }
+
+    private float smallIslandField(int x, int z, SmallCell small, int scx, int scz) {
+        float dx = x - small.centerX;
+        float dz = z - small.centerZ;
+        float maxExtent = small.maxExtent;
+        if (dx > maxExtent || dx < -maxExtent || dz > maxExtent || dz < -maxExtent) {
+            return -100.0F;
+        }
+        if (dx * dx + dz * dz > maxExtent * maxExtent) {
+            return -100.0F;
+        }
+        float coarseScale = small.baseRadius * 1.8F + 14.0F;
+        float fineScale = small.baseRadius * 0.6F + 6.0F;
+        float ox = scx * 19.37F;
+        float oz = scz * 23.11F;
+        float warpAmp = small.baseRadius * WARP_FRAC;
+        float n1x = perlin.noise2(x / coarseScale + ox + 13.7F, z / coarseScale + oz - 21.3F);
+        float n2x = perlin.noise2(x / fineScale + ox - 5.1F, z / fineScale + oz + 9.7F);
+        float warpX = clampNoise(n1x * 0.68F + n2x * 0.32F) * warpAmp;
+        float n1z = perlin.noise2(x / coarseScale + ox - 27.1F, z / coarseScale + oz + 11.9F);
+        float n2z = perlin.noise2(x / fineScale + ox + 8.3F, z / fineScale + oz + 17.1F);
+        float warpZ = clampNoise(n1z * 0.68F + n2z * 0.32F) * warpAmp;
+
+        float wx = dx + warpX;
+        float wz = dz + warpZ;
+        float lx = wx * small.cos + wz * small.sin;
+        float lz = -wx * small.sin + wz * small.cos;
+        float nx = lx / small.semiMajor;
+        float nz = lz / small.semiMinor;
+        float rNorm = (float) Math.sqrt(nx * nx + nz * nz);
+        float theta = (float) Math.atan2(lz, lx);
+        float modulation = islandModulation(theta, scx, scz, SMALL_SALT);
+        return ((1.0F + modulation - rNorm) * small.baseRadius) / SMALL_ISLAND_BAND;
+    }
+
     private float cellAspect(int cx, int cz) {
         return MIN_ASPECT + (MAX_ASPECT - MIN_ASPECT) * cellUnitHash(cx, cz, SALT_ASPECT);
     }
@@ -391,16 +609,28 @@ public final class IslandLayer {
         if (islandBiomeCount <= 1) {
             return 1;
         }
-        int allow = baseRadius >= 42.0F ? 3 : (baseRadius >= 26.0F ? 2 : 1);
-        if (allow > islandBiomeCount) {
-            allow = islandBiomeCount;
-        }
+        // The coast ring is one fixed biome of the island's budget; interior sites share the remaining slots.
+        int maxInterior = islandBiomeCount - 1;
+        int allow = Math.min(maxInterior, baseRadius >= 42.0F ? 2 : 1);
         if (allow <= 1) {
             return 1;
         }
         float h = cellUnitHash(cx, cz, SALT_SITE_COUNT);
         int count = 1 + (int) (h * allow);
         return Math.max(1, Math.min(allow, count));
+    }
+
+    private int smallSiteCount(int scx, int scz) {
+        if (smallIslandBiomeCount <= 1) {
+            return 1;
+        }
+        int maxInterior = smallIslandBiomeCount - 1;
+        if (maxInterior <= 1) {
+            return 1;
+        }
+        float h = cellUnitHash(scx, scz, SALT_SITE_COUNT ^ SMALL_SALT);
+        int count = 1 + (int) (h * maxInterior);
+        return Math.max(1, Math.min(maxInterior, count));
     }
 
     private static int nearestSite(float lx, float lz, float radius, int count) {
@@ -432,17 +662,17 @@ public final class IslandLayer {
     }
 
     /** Bounded radial shape modulation: asymmetric lobes plus a single cove/bay. */
-    private static float islandModulation(float theta, int cx, int cz) {
-        float hA = cellUnitHash(cx, cz, SALT_SHAPE_A);
-        float hB = cellUnitHash(cx, cz, SALT_SHAPE_B);
-        float hC = cellUnitHash(cx, cz, SALT_SHAPE_C);
-        float hD = cellUnitHash(cx, cz, SALT_SHAPE_D);
+    private static float islandModulation(float theta, int cx, int cz, long saltMask) {
+        float hA = cellUnitHash(cx, cz, SALT_SHAPE_A ^ saltMask);
+        float hB = cellUnitHash(cx, cz, SALT_SHAPE_B ^ saltMask);
+        float hC = cellUnitHash(cx, cz, SALT_SHAPE_C ^ saltMask);
+        float hD = cellUnitHash(cx, cz, SALT_SHAPE_D ^ saltMask);
         float amplitude = 0.20F + 0.08F * hA;
 
         float phase2 = hB * 6.28318530718F;
         float phase3 = hC * 6.28318530718F;
         float phase4 = hD * 6.28318530718F;
-        float bayPhase = cellUnitHash(cx, cz, SALT_BAY) * 6.28318530718F;
+        float bayPhase = cellUnitHash(cx, cz, SALT_BAY ^ saltMask) * 6.28318530718F;
 
         float w2 = 0.28F + 0.20F * hB;
         float w3 = 0.34F + 0.24F * hC;
@@ -467,15 +697,36 @@ public final class IslandLayer {
 
         private static final int SIZE = 4096;
         private static final int MASK = SIZE - 1;
+        private static final int SMALL_SIZE = 1024;
+        private static final int SMALL_MASK = SMALL_SIZE - 1;
         final long[] keys = new long[SIZE];
         final float[] values = new float[SIZE];
         final byte[] islandKinds = new byte[SIZE];
         final int[] islandCellXs = new int[SIZE];
         final int[] islandCellZs = new int[SIZE];
+        final long[] smallKeys = new long[SMALL_SIZE];
+        final SmallCell[] smallCells = new SmallCell[SMALL_SIZE];
+        final int[] cellScratch = new int[2];
 
         GridCache() {
             Arrays.fill(keys, Long.MIN_VALUE);
+            Arrays.fill(smallKeys, Long.MIN_VALUE);
         }
+    }
+
+    private static final class SmallCell {
+
+        boolean present;
+        float centerX;
+        float centerZ;
+        float baseRadius;
+        float aspect;
+        float rotation;
+        float cos;
+        float sin;
+        float semiMajor;
+        float semiMinor;
+        float maxExtent;
     }
 
     /** Deterministic 24-bit unit hash used by island shape, site and biome selection. */

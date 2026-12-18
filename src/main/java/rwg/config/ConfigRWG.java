@@ -24,10 +24,12 @@ public class ConfigRWG {
     public static int continentSize = 1200;
     public static int islandSize = 120;
     public static int islandSizeScale = 100;
-    public static int islandDistance = 800;
-    public static int islandDensity = 65;
+    public static int islandDistance = 1600;
+    public static int islandDensity = 25;
     public static int islandSizeVariation = 60;
     public static int islandBiomeCount = 3;
+    public static int smallIslandDensity = 65;
+    public static int smallIslandBiomeCount = 1;
     public static int landCoverage = 36;
     public static int coastWidth = 40;
     public static int oceanDepth = 26;
@@ -132,28 +134,28 @@ public class ConfigRWG {
                 120,
                 0,
                 2000,
-                "Approximate diameter of a small island in blocks. 0 disables small islands.");
+                "Approximate diameter of an island in blocks. 0 disables main islands.");
             islandSizeScale = config.getInt(
                 "Island size scale",
                 "Islands",
                 100,
                 25,
                 300,
-                "Scales all small islands relative to Island size. 50 makes them half size, 200 double size.");
+                "Scales all main islands relative to Island size. 50 makes them half size, 200 double size.");
             islandDistance = config.getInt(
                 "Island spacing",
                 "Islands",
-                800,
+                1600,
                 300,
                 8000,
-                "Average distance between small island centers in blocks. Larger values leave more open ocean between islands.");
+                "Average distance between main island centers in blocks. Larger values leave more open ocean between islands.");
             islandDensity = config.getInt(
                 "Island density",
                 "Islands",
-                65,
+                25,
                 0,
                 100,
-                "Percentage of island grid cells that actually contain an island.");
+                "Percentage of main island grid cells that actually contain an island.");
             islandSizeVariation = config.getInt(
                 "Island size variation",
                 "Islands",
@@ -167,7 +169,21 @@ public class ConfigRWG {
                 3,
                 1,
                 3,
-                "Maximum number of biomes on each small island (1-3). Small islands use fewer biomes.");
+                "Maximum total number of biomes on each main island, including its coast ring (1-3).");
+            smallIslandBiomeCount = config.getInt(
+                "Small island biomes",
+                "Islands",
+                1,
+                1,
+                3,
+                "Maximum total number of biomes on each tiny open-ocean island (1-3). The default is 1.");
+            smallIslandDensity = config.getInt(
+                "Small island frequency",
+                "Islands",
+                65,
+                0,
+                100,
+                "Percentage of tiny-island grid cells that contain an islet in open ocean between continents. 0 disables tiny islands.");
             landCoverage = config.getInt(
                 "Land coverage",
                 "Islands",
@@ -250,14 +266,18 @@ public class ConfigRWG {
             .set(islandSize);
         config.get("Islands", "Island size scale", 100)
             .set(islandSizeScale);
-        config.get("Islands", "Island spacing", 800)
+        config.get("Islands", "Island spacing", 1600)
             .set(islandDistance);
-        config.get("Islands", "Island density", 65)
+        config.get("Islands", "Island density", 25)
             .set(islandDensity);
         config.get("Islands", "Island size variation", 60)
             .set(islandSizeVariation);
         config.get("Islands", "Island biomes", 3)
             .set(islandBiomeCount);
+        config.get("Islands", "Small island biomes", 1)
+            .set(smallIslandBiomeCount);
+        config.get("Islands", "Small island frequency", 65)
+            .set(smallIslandDensity);
         config.get("Islands", "Land coverage", 36)
             .set(landCoverage);
         config.get("Islands", "Coast width", 40)

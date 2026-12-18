@@ -81,7 +81,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.islandDistance.tooltip",
             () -> ConfigRWG.islandDistance,
             value -> ConfigRWG.islandDistance = value,
-            800,
+            1600,
             300,
             8000,
             50);
@@ -91,7 +91,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             "config.rwg.islandDensity.tooltip",
             () -> ConfigRWG.islandDensity,
             value -> ConfigRWG.islandDensity = value,
-            65,
+            25,
             0,
             100,
             5);
@@ -115,6 +115,26 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             1,
             3,
             1);
+        builder.integer(
+            world,
+            "config.rwg.smallIslandBiomeCount",
+            "config.rwg.smallIslandBiomeCount.tooltip",
+            () -> ConfigRWG.smallIslandBiomeCount,
+            value -> ConfigRWG.smallIslandBiomeCount = value,
+            1,
+            1,
+            3,
+            1);
+        builder.integer(
+            world,
+            "config.rwg.smallIslandDensity",
+            "config.rwg.smallIslandDensity.tooltip",
+            () -> ConfigRWG.smallIslandDensity,
+            value -> ConfigRWG.smallIslandDensity = value,
+            65,
+            0,
+            100,
+            5);
         builder.integer(
             world,
             "config.rwg.coastWidth",

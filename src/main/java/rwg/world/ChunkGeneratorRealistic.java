@@ -466,6 +466,7 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                 float rBed = riverColumnScratch[1];
                 int bestBiome = activeBiomes[0];
                 float bestWeight = -1f;
+                boolean smallColumn = ConfigRWG.enableIslandWorld && cmr.isSmallIslandColumn(wx, wy, ocean);
 
                 for (int a = 0; a < activeBiomeCount; a++) {
                     k = activeBiomes[a];
@@ -486,7 +487,12 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                         testHeight[i * 16 + j] += h * w;
                     }
                 }
-                if (pickBiome) {
+                if (smallColumn) {
+                    // Tiny open-ocean islets are smaller than RWG's biome blending kernel: use their single biome
+                    // directly and a gentle low-islet height profile so they stay visible and keep their biome limit.
+                    biomes[j * 16 + i] = cmr.getBiomeDataAt(wx, wy, ocean);
+                    testHeight[i * 16 + j] = cmr.getSmallIslandHeight(wx, wy, ocean);
+                } else if (pickBiome) {
                     biomes[j * 16 + i] = RealisticBiomeBase.getBiome(bestBiome);
                 }
                 testHeight[i * 16 + j] = cmr.applyCoastProfile(wx, wy, testHeight[i * 16 + j], ocean);

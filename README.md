@@ -8,8 +8,8 @@ It preserves RWG's signature realistic mountain, valley, and biome terrain while
 
 | Area | Original RWG (ted80 / GTNH) | Realistic World Gen (GMRS Fork) |
 | --- | --- | --- |
-| World layout | Endless land with narrow inland seas | True continents, archipelagos, natural non-circular jittered islands with wide ocean spacing, beaches, and deep oceans (toggleable back to classic land mode) |
-| Island biomes | Tiny biome patches scattered across land | Each small island uses 1 to 3 large contiguous biomes (configurable) from a single climate band, with coherent continent regions and no biome dithering |
+| World layout | Endless land with narrow inland seas | True continents, sparse natural non-circular main islands with wide ocean spacing, a separate dense layer of tiny open-ocean islets between continents, beaches, and deep oceans (toggleable back to classic land mode) |
+| Island biomes | Tiny biome patches scattered across land | Main islands use at most 3 total biomes (configurable, coast included); tiny islands default to 1 biome (configurable 1-3), with coherent continent regions and no biome dithering |
 | Climate & temperatures | Separate temperature noise; snow bleeds 9×9 onto warm biomes | Exact Minecraft 26.4 5-band climate & humidity model (`Frozen ↔ Cold ↔ Temperate ↔ Warm ↔ Hot`) shared across land, coasts, rivers, and oceans — zero abrupt hot/frozen seams |
 | Ocean floors | Unused test ocean biome | Multi-scale seabed topography (basins, underwater ridges/seamounts, hills, sandbars, rocky trenches) sized for modern ocean structures |
 | Modern ocean biomes | Generic vanilla oceans only | Native bridge to [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS) 26.4 oceans (Warm, Lukewarm, Ocean, Cold, Frozen + Deep variants) with reefs, shipwrecks, ruins, and monuments |
@@ -21,8 +21,8 @@ It preserves RWG's signature realistic mountain, valley, and biome terrain while
 
 ## Features
 
-- **Continents, islands, and sculpted oceans**: Configurable continent width, land coverage, island size and size scale, wide island spacing, density/variation, biomes per island (1-3), coast width, ocean depth, and sea level. Islands have elongated, warped, lobed shapes with coves and a guaranteed ocean gap from each other and from continents. Turning off `Enable island world` restores classic land-only RWG.
-- **Coherent island biomes**: Each island is split into 1 to 3 large contiguous regions drawn from its center's climate band, so an island never ends up with dozens of tiny biome patches. Shared biome pools keep Aqua Acrobatics oceans, Snowfall winters and Neorism's Vampire Forest working normally.
+- **Continents, islands, and sculpted oceans**: Configurable continent width, land coverage, island size and size scale, wide island spacing, density/variation, biomes per island (1-3), coast width, ocean depth, and sea level. Main islands are sparse, have elongated warped lobed shapes with coves and a guaranteed ocean gap from each other and from continents. A separate tiny-island layer produces many small open-ocean islets between continents, with its own biome limit (default 1). Turning off `Enable island world` restores classic land-only RWG.
+- **Coherent island biomes**: Each main island uses a fixed coast biome plus 1-2 large contiguous interior regions drawn from its center's climate band, never exceeding its configured total biome limit. Tiny islands use their own `Small island biomes` limit (default 1) and a separate `Small island frequency` setting. Shared biome pools keep Aqua Acrobatics oceans, Snowfall winters and Neorism's Vampire Forest working normally.
 - **Minecraft 26.4 climate & temperature system**: Continuous shifted double-Perlin temperature and humidity fields guarantee smooth transitions across land, coasts, rivers, and oceans, plus 26.4 open-water channels in frozen oceans and high-altitude snow peaks in cold zones.
 - **Interactive World Preview & `/rwg_preview`**: Inspect any seed before creating a world via the **Preview** button under the `RWG` world type, or open `/rwg_preview` in-game to view biomes, 26.4 temperature heatmap, and structure markers (Monuments, Shipwrecks, Ocean Ruins, Villages, Temples) with hover tooltips and one-click teleportation.
 - **Cross-mod compatibility**:
@@ -70,13 +70,13 @@ Angelica is an optional client-side rendering mod: RWG does not require it and r
    ```
 
 3. The playable jar is written to `build/libs/` as `RealisticWorldGen-<version>-1.7.10-GMRS.jar`. Gradle resolves all dependencies from `dependencies.gradle`; do not place jars in `libs/`.
-4. `./gradlew runClient25` starts a development client with all required dependencies on the classpath.
+4. `./gradlew runClient25` starts a development client with all required dependencies on the classpath, plus the optional dev-test mods (Aqua Acrobatics, Snowfall, Neorism and Immersive Cavegen).
 
 ## Configuration
 
 All options are available in both `config/rwg.cfg` and the in-game Config UI screen:
 
-- **Islands and oceans**: `Enable island world`, `Continent size`, `Land coverage`, `Island size`, `Island size scale`, `Island size variation`, `Island spacing`, `Island density`, `Island biomes` (1-3), `Coast width`, `Ocean depth`, `Ocean climate variation`, `Sea level`.
+- **Islands and oceans**: `Enable island world`, `Continent size`, `Land coverage`, `Island size`, `Island size scale`, `Island size variation`, `Island spacing`, `Island density`, `Island biomes` (1-3, total including coast), `Small island biomes` (1-3, default 1), `Small island frequency` (0-100), `Coast width`, `Ocean depth`, `Ocean climate variation`, `Sea level`.
 - **Generation**: Mineshafts, villages, underground water/lava lakes, emeralds, cobblestone boulders, large Thaumcraft biomes, fixed biome lists. Cave and ravine generation is delegated to Forge's standard map-generator hooks.
 - **Compatibility**: Toggleable bridges for Snowfall, Neorism, Aqua Acrobatics, and Immersive Cavegen.
 - **Biome IDs**: Custom biome IDs with automatic conflict-free fallback when another mod occupies a slot.

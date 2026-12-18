@@ -51,6 +51,7 @@ public class GuiRwgPreview extends GuiScreen {
 
     private static final Object CACHE_LOCK = new Object();
     private static long cachedSeed = Long.MIN_VALUE;
+    private static long cachedConfigHash = Long.MIN_VALUE;
     private static boolean cachedLegacy = false;
     private static boolean cachedIsland = true;
     private static ChunkManagerRealistic cachedCmr;
@@ -61,13 +62,32 @@ public class GuiRwgPreview extends GuiScreen {
             cachedCmr = null;
             sampleCache = null;
             cachedSeed = Long.MIN_VALUE;
+            cachedConfigHash = Long.MIN_VALUE;
         }
     }
 
+    private static long previewConfigHash() {
+        long h = 0x9E3779B97F4A7C15L;
+        int[] values = { ConfigRWG.continentSize, ConfigRWG.islandSize, ConfigRWG.islandSizeScale,
+            ConfigRWG.islandDistance, ConfigRWG.islandDensity, ConfigRWG.islandSizeVariation,
+            ConfigRWG.islandBiomeCount, ConfigRWG.smallIslandBiomeCount, ConfigRWG.smallIslandDensity,
+            ConfigRWG.landCoverage, ConfigRWG.coastWidth, ConfigRWG.oceanDepth, ConfigRWG.oceanClimateVariation,
+            ConfigRWG.seaLevel, ConfigRWG.enableIslandWorld ? 1 : 0 };
+        for (int value : values) {
+            h = (h ^ value) * 0x100000001B3L;
+        }
+        return h;
+    }
+
     private static ChunkManagerRealistic getOrCreateCache(long seed, boolean legacy, boolean island) {
+        long configHash = previewConfigHash();
         synchronized (CACHE_LOCK) {
-            if (cachedCmr == null || cachedSeed != seed || cachedLegacy != legacy || cachedIsland != island) {
+            if (cachedCmr == null || cachedSeed != seed
+                || cachedConfigHash != configHash
+                || cachedLegacy != legacy
+                || cachedIsland != island) {
                 cachedSeed = seed;
+                cachedConfigHash = configHash;
                 cachedLegacy = legacy;
                 cachedIsland = island;
                 cachedCmr = new ChunkManagerRealistic(seed, legacy);
