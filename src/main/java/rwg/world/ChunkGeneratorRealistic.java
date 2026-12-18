@@ -11,6 +11,7 @@ import java.util.Random;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFalling;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.IProgressUpdate;
@@ -82,6 +83,7 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
     private final float[] parabolicField;
 
     private final Block[] chunkBlocks = new Block[65536];
+    private final Block[] preCaveBlocks = new Block[65536];
     private final byte[] chunkMetadata = new byte[65536];
     private final float[][] mix4Src = new float[4][];
 
@@ -216,7 +218,12 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
             MetricsRegistry.recordPhase(worldObj, GenPhase.SURFACE, System.nanoTime() - phaseStart);
         }
         phaseStart = track ? System.nanoTime() : 0L;
+        // Snapshot the generated terrain before cave/ravine carving. Submerged columns must keep their original
+        // water and seafloor: ICG's custom carvers can breach the ocean floor or flood huge cavities under it, which
+        // leaves floating water sheets, air pockets and phantom underwater caves when the chunk loads.
+        System.arraycopy(chunkBlocks, 0, preCaveBlocks, 0, chunkBlocks.length);
         caveCompat.generate(this, worldObj, cx, cy, chunkBlocks);
+        restoreSubmergedColumns();
         if (track) {
             MetricsRegistry.recordPhase(worldObj, GenPhase.CAVES, System.nanoTime() - phaseStart);
         }
@@ -249,6 +256,16 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
             MetricsRegistry.recordChunkGenerated(worldObj);
         }
         return chunk;
+    }
+
+    /** Restores every column whose terrain top was below sea level, keeping water and seabed cave-free. */
+    private void restoreSubmergedColumns() {
+        int waterColumnTop = Math.max(0, Math.min(255, ConfigRWG.seaLevel - 1));
+        for (int colBase = 0; colBase < 65536; colBase += 256) {
+            if (preCaveBlocks[colBase + waterColumnTop] == Blocks.water) {
+                System.arraycopy(preCaveBlocks, colBase, chunkBlocks, colBase, 256);
+            }
+        }
     }
 
     public void generateTerrain(ChunkManagerRealistic cmr, int cx, int cy, Block[] blocks, byte[] metadata,
@@ -534,7 +551,7 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                 river = allowRiver ? -riverStrength[j * 16 + i] : 0f;
                 if (allowRiver && river > 0.05f
                     && river + (perlin.noise2((cx * 16 + j) / 10f, (cy * 16 + i) / 10f) * 0.15f) > 0.8f) {
-                    base[i * 16 + j] = biome.riverBiome;
+                    base[i * 16 + j] = com.marrybye.rwg.compat.AquaCompat.getRiver(biome.riverBiome);
                 }
 
                 depth = -1;
@@ -875,6 +892,19 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                         int wy = worldObj.getPrecipitationHeight(wx, wz);
                         if (wy <= 1 || wy >= 255) continue;
 
+                        // Snowfall and tree canopies sit above the real terrain column. Never let a high leaf/log
+                        // column reach the altitude snow line or receive a RWG snow cap: snow layer on cold-forest
+                        // leaves looked like stone blocks and Snowfall then tinted the leaves white.
+                        Block below = worldObj.getBlock(wx, wy - 1, wz);
+                        boolean waterBelow = below == Blocks.water || below == Blocks.flowing_water;
+                        Material belowMaterial = below.getMaterial();
+                        if (!waterBelow && (belowMaterial == Material.leaves || belowMaterial == Material.wood
+                            || belowMaterial == Material.plants
+                            || belowMaterial == Material.vine
+                            || !below.isOpaqueCube())) {
+                            continue;
+                        }
+
                         boolean coldPeak = wy >= 96 && cmr.getClimateLayer()
                             .getTemperature(wx, wz) < com.marrybye.rwg.climate.ClimateLayer.TEMP_COLD_MAX;
                         boolean coldEnough = colBiome.getEnableSnow()
@@ -891,7 +921,6 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                             continue;
                         }
 
-                        Block below = worldObj.getBlock(wx, wy - 1, wz);
                         if ((below == Blocks.water || below == Blocks.flowing_water)
                             && worldObj.getBlockMetadata(wx, wy - 1, wz) == 0
                             && worldObj.getSavedLightValue(EnumSkyBlock.Block, wx, wy - 1, wz) < 10) {

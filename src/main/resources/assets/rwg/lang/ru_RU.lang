@@ -59,9 +59,9 @@ config.rwg.snowfallCompat.tooltip=Позволить Snowfall управлять
 config.rwg.neorismCompat=Совместимость с Neorism
 config.rwg.neorismCompat.tooltip=Генерировать вампирский лес Neorism как полноценный холодный наземный биом RWG.
 config.rwg.aquaCompat=Совместимость с Aqua Acrobatics
-config.rwg.aquaCompat.tooltip=Использовать океанские биомы Aqua Acrobatics (тёплые, умеренные, холодные, ледяные и глубокие) для океанов RWG.
+config.rwg.aquaCompat.tooltip=Использовать океанские и речные биомы Aqua Acrobatics 26.4 вместо водных биомов RWG и ванильного Minecraft.
 config.rwg.immersiveCavegenCompat=Совместимость с Immersive Cavegen
-config.rwg.immersiveCavegenCompat.tooltip=Адаптировать стили пещер биомов RWG и затопленные океанские пещеры к Immersive Cavegen, если он установлен. Без него остаются оригинальные пещеры.
+config.rwg.immersiveCavegenCompat.tooltip=Адаптировать стили пещер биомов RWG к Immersive Cavegen, если он установлен. Без него остаются оригинальные пещеры.
 
 config.rwg.biome.tooltip=ID биома. Применяется после перезапуска игры и только к мирам, созданным после изменения.
 config.rwg.biome.iceRiver=Ледяная река

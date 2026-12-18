@@ -2,7 +2,6 @@ package rwg.support;
 
 import java.util.ArrayList;
 
-import com.marrybye.rwg.compat.AquaCompat;
 import com.marrybye.rwg.compat.ImmersiveCavegenCompat;
 
 import cpw.mods.fml.common.Loader;
@@ -26,8 +25,6 @@ public class Support {
     public static void init() {
         biomes = new ArrayList<RealisticBiomeSupport>();
         categories = new ArrayList<BiomeCategory>();
-
-        AquaCompat.init();
 
         if (Loader.isModLoaded("BiomesOPlenty")) {
             SupportBOP.init();

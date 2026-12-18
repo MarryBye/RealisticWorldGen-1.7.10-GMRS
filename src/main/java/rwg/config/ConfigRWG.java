@@ -218,12 +218,12 @@ public class ConfigRWG {
                 "Aqua Acrobatics compatibility",
                 "Compatibility",
                 true,
-                "Use Aqua Acrobatics 26.4 ocean biomes (warm, lukewarm, ocean, cold, frozen and deep variants) for RWG oceans.");
+                "Use Aqua Acrobatics 26.4 ocean and river biomes (Ocean, Deep Ocean, warm, lukewarm, cold, frozen and deep variants, River, Frozen River) instead of RWG/vanilla water biomes.");
             immersiveCavegenCompat = config.getBoolean(
                 "Immersive Cavegen compatibility",
                 "Compatibility",
                 true,
-                "Adapt RWG biomes and ocean flooding to Immersive Cavegen when it is installed. Original caves remain when it is absent.");
+                "Adapt RWG biome cave styles to Immersive Cavegen when it is installed. Original caves remain when it is absent.");
 
         } catch (Exception e) {
             for (int c = 0; c < biomeIDs.length; c++) {

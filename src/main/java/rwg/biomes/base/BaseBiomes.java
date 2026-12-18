@@ -5,6 +5,8 @@ import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeDictionary.Type;
 import net.minecraftforge.common.BiomeManager;
 
+import com.marrybye.rwg.compat.AquaCompat;
+
 import rwg.RWG;
 import rwg.api.RWGBiomes;
 import rwg.config.ConfigRWG;
@@ -105,30 +107,23 @@ public class BaseBiomes {
             "Temperate Forest");
 
         // RIVER (strictly aquatic + climate tags so mods like Botania, Thaumcraft, and Aqua never confuse them with
-        // land biomes).
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverIce, Type.RIVER, Type.WATER, Type.COLD, Type.SNOWY);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverCold, Type.RIVER, Type.WATER, Type.COLD);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverTemperate, Type.RIVER, Type.WATER);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverHot, Type.RIVER, Type.WATER, Type.HOT);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverWet, Type.RIVER, Type.WATER, Type.HOT, Type.WET);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverOasis, Type.RIVER, Type.WATER, Type.HOT, Type.WET);
+        // land biomes). Do not register Type.WATER explicitly: Forge's BiomeDictionary.listSubTags expands it to
+        // OCEAN + RIVER, which would mark every river as an ocean and every ocean as a river. WATER remains true for
+        // queries because it derives from OCEAN/RIVER.
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverIce, Type.RIVER, Type.COLD, Type.SNOWY);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverCold, Type.RIVER, Type.COLD);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverTemperate, Type.RIVER);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverHot, Type.RIVER, Type.HOT);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverWet, Type.RIVER, Type.HOT, Type.WET);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseRiverOasis, Type.RIVER, Type.HOT, Type.WET);
 
         // OCEAN (strictly aquatic + climate tags, no BEACH/FOREST/JUNGLE/SANDY pollution).
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanIce, Type.OCEAN, Type.WATER, Type.COLD, Type.SNOWY);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanCold, Type.OCEAN, Type.WATER, Type.COLD);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanTemperate, Type.OCEAN, Type.WATER);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanHot, Type.OCEAN, Type.WATER, Type.HOT);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanWet, Type.OCEAN, Type.WATER, Type.WET);
-        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanOasis, Type.OCEAN, Type.WATER, Type.HOT);
-        if (ConfigRWG.aquaCompat && !BiomeManager.oceanBiomes.contains(RWGBiomes.baseOceanIce)) {
-            BiomeManager.oceanBiomes.add(RWGBiomes.baseOceanIce);
-            BiomeManager.oceanBiomes.add(RWGBiomes.baseOceanCold);
-            BiomeManager.oceanBiomes.add(RWGBiomes.baseOceanTemperate);
-            BiomeManager.oceanBiomes.add(RWGBiomes.baseOceanHot);
-            BiomeManager.oceanBiomes.add(RWGBiomes.baseOceanWet);
-            BiomeManager.oceanBiomes.add(RWGBiomes.baseOceanOasis);
-        }
-
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanIce, Type.OCEAN, Type.COLD, Type.SNOWY);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanCold, Type.OCEAN, Type.COLD);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanTemperate, Type.OCEAN);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanHot, Type.OCEAN, Type.HOT);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanWet, Type.OCEAN, Type.WET);
+        BiomeDictionary.registerBiomeType(RWGBiomes.baseOceanOasis, Type.OCEAN, Type.HOT);
         // LAND
         BiomeDictionary
             .registerBiomeType(RWGBiomes.baseSnowDesert, Type.COLD, Type.SNOWY, Type.WASTELAND, Type.MOUNTAIN);
@@ -147,5 +142,23 @@ public class BaseBiomes {
         BiomeDictionary.registerBiomeType(RWGBiomes.baseOasis, Type.HOT, Type.WET, Type.LUSH);
         BiomeDictionary
             .registerBiomeType(RWGBiomes.baseTemperateForest, Type.FOREST, Type.DENSE, Type.HILLS, Type.MOUNTAIN);
+    }
+
+    /**
+     * Keeps Forge's ocean biome list aligned with the active water-biome owner. Call after {@link AquaCompat#init()}.
+     * When the Aqua Acrobatics bridge is active, Aqua's own 26.4 ocean biomes are generated instead of the RWG ones,
+     * so the RWG ocean biomes stay out of {@code BiomeManager.oceanBiomes} and structures/spawns never select them.
+     */
+    public static void syncAquaOceanBiomes() {
+        BiomeGenBase[] oceans = { RWGBiomes.baseOceanIce, RWGBiomes.baseOceanCold, RWGBiomes.baseOceanTemperate,
+            RWGBiomes.baseOceanHot, RWGBiomes.baseOceanWet, RWGBiomes.baseOceanOasis };
+        for (BiomeGenBase ocean : oceans) {
+            if (ocean == null) continue;
+            if (AquaCompat.isActive()) {
+                BiomeManager.oceanBiomes.remove(ocean);
+            } else if (!BiomeManager.oceanBiomes.contains(ocean)) {
+                BiomeManager.oceanBiomes.add(ocean);
+            }
+        }
     }
 }

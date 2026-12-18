@@ -13,6 +13,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.marrybye.rwg.CommonProxy;
+import com.marrybye.rwg.compat.AquaCompat;
 
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
@@ -66,7 +67,11 @@ public class RWG {
         proxy.preInit(event);
 
         ConfigRWG.init(event);
+        // BaseBiomes must run before AquaCompat.init(): RealisticBiomeBase's static ocean biomes read RWGBiomes
+        // base fields when the class initializes, and AquaCompat creates RealisticBiomeOcean wrappers.
         BaseBiomes.load();
+        AquaCompat.init();
+        BaseBiomes.syncAquaOceanBiomes();
         hideVanillaWorldTypes();
         com.marrybye.rwg.metrics.MetricsRegistry.init();
 

@@ -78,9 +78,9 @@ config.rwg.snowfallCompat.tooltip=Let Snowfall own absolute winter snow and ice 
 config.rwg.neorismCompat=Neorism compatibility
 config.rwg.neorismCompat.tooltip=Generate the Neorism Vampire Forest as a cold-band RWG land biome when Neorism is installed.
 config.rwg.aquaCompat=Aqua Acrobatics compatibility
-config.rwg.aquaCompat.tooltip=Use Aqua Acrobatics ocean biomes (warm, lukewarm, normal, cold, frozen and deep variants) for RWG oceans.
+config.rwg.aquaCompat.tooltip=Use Aqua Acrobatics 26.4 ocean and river biomes instead of RWG and vanilla water biomes.
 config.rwg.immersiveCavegenCompat=Immersive Cavegen compatibility
-config.rwg.immersiveCavegenCompat.tooltip=Adapt RWG biome cave styles and ocean flooded caves to Immersive Cavegen when installed. Original caves remain when it is absent.
+config.rwg.immersiveCavegenCompat.tooltip=Adapt RWG biome cave styles to Immersive Cavegen when installed. Original caves remain when it is absent.
 
 config.rwg.biome.tooltip=Biome ID. Applies after a game restart and only to worlds created afterwards.
 config.rwg.biome.iceRiver=Ice River
