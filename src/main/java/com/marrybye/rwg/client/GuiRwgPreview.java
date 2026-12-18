@@ -24,10 +24,10 @@ import net.minecraftforge.common.BiomeDictionary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
-import com.marrybye.rwg.climate.ClimateLayer;
-import com.marrybye.rwg.compat.AquaCompat;
 import com.marrybye.rwg.network.PacketPreviewTeleport;
 import com.marrybye.rwg.network.RwgNetwork;
+import com.marrybye.worldclimatecontroller.api.ClimateBands;
+import com.marrybye.worldclimatecontroller.api.WorldClimate;
 
 import cpw.mods.fml.common.Loader;
 import rwg.api.RWGBiomes;
@@ -71,8 +71,8 @@ public class GuiRwgPreview extends GuiScreen {
         int[] values = { ConfigRWG.continentSize, ConfigRWG.islandSize, ConfigRWG.islandSizeScale,
             ConfigRWG.islandDistance, ConfigRWG.islandDensity, ConfigRWG.islandSizeVariation,
             ConfigRWG.islandBiomeCount, ConfigRWG.smallIslandBiomeCount, ConfigRWG.smallIslandDensity,
-            ConfigRWG.landCoverage, ConfigRWG.coastWidth, ConfigRWG.oceanDepth, ConfigRWG.oceanClimateVariation,
-            ConfigRWG.seaLevel, ConfigRWG.enableIslandWorld ? 1 : 0 };
+            ConfigRWG.landCoverage, ConfigRWG.coastWidth, ConfigRWG.oceanDepth, ConfigRWG.seaLevel,
+            ConfigRWG.enableIslandWorld ? 1 : 0 };
         for (int value : values) {
             h = (h ^ value) * 0x100000001B3L;
         }
@@ -549,7 +549,7 @@ public class GuiRwgPreview extends GuiScreen {
     private PreviewResult buildPreview(long seed, int cX, int cZ, int size, int seq) {
         boolean islandMode = ConfigRWG.enableIslandWorld;
         ChunkManagerRealistic cmr = getOrCreateCache(seed, legacyOverride, islandMode);
-        ClimateLayer climate = cmr.getClimateLayer();
+        WorldClimate climate = cmr.getClimate();
 
         int half = size / 2;
         int minX = cX - half;
@@ -585,7 +585,7 @@ public class GuiRwgPreview extends GuiScreen {
                     climate.sampleClimate(wx, wz, scratch);
                     float temp = scratch[0];
                     float hum = scratch[1];
-                    int band = ClimateLayer.temperatureBand(temp);
+                    int band = ClimateBands.temperatureBand(temp);
                     byte kind;
                     if (!islandMode) {
                         kind = 3;
@@ -695,7 +695,7 @@ public class GuiRwgPreview extends GuiScreen {
         int minCZ = minZ >> 4;
         int maxCZ = maxZ >> 4;
 
-        boolean hasAqua = AquaCompat.isActive() || Loader.isModLoaded("aquaacrobatics");
+        boolean hasAqua = Loader.isModLoaded("aquaacrobatics");
 
         if (hasAqua) {
             // 1. Shipwrecks (spacing=24, separation=4, salt=165745295)
@@ -855,13 +855,13 @@ public class GuiRwgPreview extends GuiScreen {
             boolean deep = regionKind == 0
                 || (rb instanceof RealisticBiomeOcean && ((RealisticBiomeOcean) rb).isDeepOcean());
             switch (tempBand) {
-                case ClimateLayer.BAND_FROZEN:
+                case ClimateBands.BAND_FROZEN:
                     return deep ? 0xFF79B6D9 : 0xFFB5E6FA; // Ice-cyan / Frozen ocean
-                case ClimateLayer.BAND_COLD:
+                case ClimateBands.BAND_COLD:
                     return deep ? 0xFF1A3A70 : 0xFF2C5DA6; // Deep indigo / Cold blue
-                case ClimateLayer.BAND_TEMPERATE:
+                case ClimateBands.BAND_TEMPERATE:
                     return deep ? 0xFF184B8C : 0xFF2B74C8; // Classic ocean blue
-                case ClimateLayer.BAND_WARM:
+                case ClimateBands.BAND_WARM:
                     return deep ? 0xFF1B6C8C : 0xFF2897BA; // Lukewarm teal
                 default: // BAND_HOT -> Warm Ocean (coral reefs)
                     return 0xFF34CFC8; // Bright turquoise
@@ -869,7 +869,7 @@ public class GuiRwgPreview extends GuiScreen {
         }
 
         if (regionKind == 2) {
-            if (tempBand == ClimateLayer.BAND_FROZEN) return 0xFFD4EAF5; // Frozen beach
+            if (tempBand == ClimateBands.BAND_FROZEN) return 0xFFD4EAF5; // Frozen beach
             if (base == BiomeGenBase.stoneBeach) return 0xFF8C9298; // Stony cliff coast
             return 0xFFE8DA96; // Sandy beach
         }
@@ -912,12 +912,12 @@ public class GuiRwgPreview extends GuiScreen {
         }
 
         // Savannas & warm dry
-        if (BiomeDictionary.isBiomeOfType(base, BiomeDictionary.Type.SAVANNA) || tempBand == ClimateLayer.BAND_WARM) {
+        if (BiomeDictionary.isBiomeOfType(base, BiomeDictionary.Type.SAVANNA) || tempBand == ClimateBands.BAND_WARM) {
             return BiomeDictionary.isBiomeOfType(base, BiomeDictionary.Type.FOREST) ? 0xFF8AA83E : 0xFFB5AE47;
         }
 
         // Cold boreal taiga / redwoods / tundra
-        if (tempBand == ClimateLayer.BAND_COLD || BiomeDictionary.isBiomeOfType(base, BiomeDictionary.Type.COLD)) {
+        if (tempBand == ClimateBands.BAND_COLD || BiomeDictionary.isBiomeOfType(base, BiomeDictionary.Type.COLD)) {
             if (name.contains("redwood")) return 0xFF3A6648;
             if (name.contains("plains") || name.contains("tundra")) return 0xFF6B8F65;
             return 0xFF497856;
@@ -936,33 +936,33 @@ public class GuiRwgPreview extends GuiScreen {
         int r;
         int g;
         int b;
-        if (t < ClimateLayer.TEMP_FROZEN_MAX) {
+        if (t < ClimateBands.TEMP_FROZEN_MAX) {
             // Frozen: deep ice-blue to bright cyan-white
             float k = Math.max(0.0F, Math.min(1.0F, (t + 0.85F) / 0.40F));
             r = lerp(40, 140, k);
             g = lerp(120, 225, k);
             b = 255;
-        } else if (t < ClimateLayer.TEMP_COLD_MAX) {
+        } else if (t < ClimateBands.TEMP_COLD_MAX) {
             // Cold: cyan-blue to cool teal-green
-            float k = (t - ClimateLayer.TEMP_FROZEN_MAX) / 0.30F;
+            float k = (t - ClimateBands.TEMP_FROZEN_MAX) / 0.30F;
             r = lerp(60, 75, k);
             g = lerp(180, 195, k);
             b = lerp(235, 130, k);
-        } else if (t < ClimateLayer.TEMP_TEMPERATE_MAX) {
+        } else if (t < ClimateBands.TEMP_TEMPERATE_MAX) {
             // Temperate: emerald green to warm lime
-            float k = (t - ClimateLayer.TEMP_COLD_MAX) / 0.35F;
+            float k = (t - ClimateBands.TEMP_COLD_MAX) / 0.35F;
             r = lerp(75, 165, k);
             g = lerp(195, 215, k);
             b = lerp(100, 65, k);
-        } else if (t < ClimateLayer.TEMP_WARM_MAX) {
+        } else if (t < ClimateBands.TEMP_WARM_MAX) {
             // Warm: yellow-gold to warm orange
-            float k = (t - ClimateLayer.TEMP_TEMPERATE_MAX) / 0.35F;
+            float k = (t - ClimateBands.TEMP_TEMPERATE_MAX) / 0.35F;
             r = lerp(220, 245, k);
             g = lerp(215, 145, k);
             b = lerp(60, 40, k);
         } else {
             // Hot: orange to deep red
-            float k = Math.min(1.0F, (t - ClimateLayer.TEMP_WARM_MAX) / 0.30F);
+            float k = Math.min(1.0F, (t - ClimateBands.TEMP_WARM_MAX) / 0.30F);
             r = 245;
             g = lerp(125, 45, k);
             b = lerp(35, 30, k);
@@ -1164,7 +1164,7 @@ public class GuiRwgPreview extends GuiScreen {
             String regionLabel = regionKindLabel(res.regionKinds[idx]);
             float temp = res.temps[idx];
             float hum = res.hums[idx];
-            int band = ClimateLayer.temperatureBand(temp);
+            int band = ClimateBands.temperatureBand(temp);
             String bandLabel = I18n.format("rwg.preview.band." + band);
 
             List<String> lines = new ArrayList<>();

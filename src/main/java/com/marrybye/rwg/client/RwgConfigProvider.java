@@ -1,14 +1,14 @@
 package com.marrybye.rwg.client;
 
-import com.marrybye.configui.api.ConfigCategory;
-import com.marrybye.configui.api.ConfigScreenBuilder;
-import com.marrybye.configui.api.ConfigScreenProvider;
-import com.marrybye.configui.ui.UiIcons;
+import com.marrybye.mbui.api.MbConfigCategory;
+import com.marrybye.mbui.api.MbConfigScreenBuilder;
+import com.marrybye.mbui.api.MbConfigScreenProvider;
+import com.marrybye.mbui.ui.UiIcons;
 
 import rwg.RWG;
 import rwg.config.ConfigRWG;
 
-public class RwgConfigProvider implements ConfigScreenProvider {
+public class RwgConfigProvider implements MbConfigScreenProvider {
 
     private static final String[] BIOME_KEYS = { "iceRiver", "coldRiver", "temperateRiver", "hotRiver", "wetRiver",
         "riverOasis", "iceOcean", "coldOcean", "temperateOcean", "hotOcean", "wetOcean", "oceanOasis", "snowDesert",
@@ -26,8 +26,8 @@ public class RwgConfigProvider implements ConfigScreenProvider {
     }
 
     @Override
-    public void build(ConfigScreenBuilder builder) {
-        ConfigCategory world = builder.category("world", "config.rwg.category.world", UiIcons.MAP);
+    public void build(MbConfigScreenBuilder builder) {
+        MbConfigCategory world = builder.category("world", "config.rwg.category.world", UiIcons.MAP);
         builder.bool(
             world,
             "config.rwg.enableIslandWorld",
@@ -157,16 +157,6 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             1);
         builder.integer(
             world,
-            "config.rwg.oceanClimateVariation",
-            "config.rwg.oceanClimateVariation.tooltip",
-            () -> ConfigRWG.oceanClimateVariation,
-            value -> ConfigRWG.oceanClimateVariation = value,
-            25,
-            0,
-            100,
-            5);
-        builder.integer(
-            world,
             "config.rwg.seaLevel",
             "config.rwg.seaLevel.tooltip",
             () -> ConfigRWG.seaLevel,
@@ -176,7 +166,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             100,
             1);
 
-        ConfigCategory generation = builder
+        MbConfigCategory generation = builder
             .category("generation", "config.rwg.category.generation", UiIcons.DIAMOND_ORE);
         builder.bool(
             generation,
@@ -235,7 +225,7 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             value -> ConfigRWG.fixedBiomeListsForNewWorlds = value,
             true);
 
-        ConfigCategory compat = builder.category("compat", "config.rwg.category.compat", UiIcons.COMPASS);
+        MbConfigCategory compat = builder.category("compat", "config.rwg.category.compat", UiIcons.COMPASS);
         builder.bool(
             compat,
             "config.rwg.snowfallCompat",
@@ -245,27 +235,13 @@ public class RwgConfigProvider implements ConfigScreenProvider {
             true);
         builder.bool(
             compat,
-            "config.rwg.neorismCompat",
-            "config.rwg.neorismCompat.tooltip",
-            () -> ConfigRWG.neorismCompat,
-            value -> ConfigRWG.neorismCompat = value,
-            true);
-        builder.bool(
-            compat,
-            "config.rwg.aquaCompat",
-            "config.rwg.aquaCompat.tooltip",
-            () -> ConfigRWG.aquaCompat,
-            value -> ConfigRWG.aquaCompat = value,
-            true);
-        builder.bool(
-            compat,
             "config.rwg.immersiveCavegenCompat",
             "config.rwg.immersiveCavegenCompat.tooltip",
             () -> ConfigRWG.immersiveCavegenCompat,
             value -> ConfigRWG.immersiveCavegenCompat = value,
             true);
 
-        ConfigCategory biomes = builder.category("biomes", "config.rwg.category.biomes", UiIcons.GRASS);
+        MbConfigCategory biomes = builder.category("biomes", "config.rwg.category.biomes", UiIcons.GRASS);
         for (int i = 0; i < BIOME_KEYS.length; i++) {
             final int index = i;
             builder.integer(

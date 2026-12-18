@@ -126,7 +126,7 @@ public final class IslandLayer {
         this.smallSeed = seed ^ 0x3C6EF372FE94F82BL;
         this.smallSeedOffset = new Random(this.smallSeed).nextLong();
 
-        // Snapshot world-creation config values so live Config UI edits never create mixed-threshold seams.
+        // Snapshot world-creation config values so live MBUI edits never create mixed-threshold seams.
         this.continentSize = Math.max(300.0F, ConfigRWG.continentSize);
         this.islandSize = Math.max(0.0F, ConfigRWG.islandSize);
         this.islandSizeScale = Math.max(25, Math.min(300, ConfigRWG.islandSizeScale)) / 100.0F;

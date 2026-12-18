@@ -5,6 +5,10 @@ import java.lang.reflect.Field;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 
+import com.marrybye.worldclimatecontroller.api.BiomeDescriptor;
+import com.marrybye.worldclimatecontroller.api.BiomeRegistry;
+import com.marrybye.worldclimatecontroller.api.BiomeRole;
+
 import cpw.mods.fml.common.Loader;
 import rwg.RWG;
 import rwg.api.RWGBiomes;
@@ -113,8 +117,15 @@ public final class ImmersiveCavegenCompat {
         setFlag(flags, RWGBiomes.baseOceanHot, 0x20);
         setFlag(flags, RWGBiomes.baseOceanWet, 0x20);
         setFlag(flags, RWGBiomes.baseOceanOasis, 0x20);
-        for (BiomeGenBase aquaBiome : AquaCompat.getWaterBiomes()) {
-            setFlag(flags, aquaBiome, 0x20);
+        for (BiomeDescriptor descriptor : BiomeRegistry.descriptors()) {
+            if (descriptor.getBiome() != null && (descriptor.getRoles()
+                .contains(BiomeRole.OCEAN)
+                || descriptor.getRoles()
+                    .contains(BiomeRole.DEEP_OCEAN)
+                || descriptor.getRoles()
+                    .contains(BiomeRole.RIVER))) {
+                setFlag(flags, descriptor.getBiome(), 0x20);
+            }
         }
 
         // 0x06: same savanna-plateau/mesa cave size + ravine flags used by vanilla hot biome IDs 36..39.

@@ -3,9 +3,6 @@ package rwg.biomes.base;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeDictionary.Type;
-import net.minecraftforge.common.BiomeManager;
-
-import com.marrybye.rwg.compat.AquaCompat;
 
 import rwg.RWG;
 import rwg.api.RWGBiomes;
@@ -144,21 +141,4 @@ public class BaseBiomes {
             .registerBiomeType(RWGBiomes.baseTemperateForest, Type.FOREST, Type.DENSE, Type.HILLS, Type.MOUNTAIN);
     }
 
-    /**
-     * Keeps Forge's ocean biome list aligned with the active water-biome owner. Call after {@link AquaCompat#init()}.
-     * When the Aqua Acrobatics bridge is active, Aqua's own 26.4 ocean biomes are generated instead of the RWG ones,
-     * so the RWG ocean biomes stay out of {@code BiomeManager.oceanBiomes} and structures/spawns never select them.
-     */
-    public static void syncAquaOceanBiomes() {
-        BiomeGenBase[] oceans = { RWGBiomes.baseOceanIce, RWGBiomes.baseOceanCold, RWGBiomes.baseOceanTemperate,
-            RWGBiomes.baseOceanHot, RWGBiomes.baseOceanWet, RWGBiomes.baseOceanOasis };
-        for (BiomeGenBase ocean : oceans) {
-            if (ocean == null) continue;
-            if (AquaCompat.isActive()) {
-                BiomeManager.oceanBiomes.remove(ocean);
-            } else if (!BiomeManager.oceanBiomes.contains(ocean)) {
-                BiomeManager.oceanBiomes.add(ocean);
-            }
-        }
-    }
 }

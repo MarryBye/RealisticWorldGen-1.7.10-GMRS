@@ -6,7 +6,6 @@ import com.marrybye.rwg.compat.ImmersiveCavegenCompat;
 
 import cpw.mods.fml.common.Loader;
 import rwg.biomes.realistic.RealisticBiomeBase;
-import rwg.config.ConfigRWG;
 
 public class Support {
 
@@ -41,11 +40,6 @@ public class Support {
             SupportCC.init();
         }
         /** ChromatiCraft is non-supported content. if this ever errors out in some way feel free to remove this. */
-
-        if (ConfigRWG.neorismCompat && Loader.isModLoaded("neorism")) {
-            SupportNeorism.init();
-        }
-
         ImmersiveCavegenCompat.init();
     }
 

@@ -44,6 +44,7 @@ import com.marrybye.rwg.compat.CaveGenCompat;
 import com.marrybye.rwg.compat.SnowfallCompat;
 import com.marrybye.rwg.metrics.GenPhase;
 import com.marrybye.rwg.metrics.MetricsRegistry;
+import com.marrybye.worldclimatecontroller.api.WorldClimate;
 
 import cpw.mods.fml.common.eventhandler.Event.Result;
 import rwg.biomes.realistic.RealisticBiomeBase;
@@ -551,7 +552,8 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                 river = allowRiver ? -riverStrength[j * 16 + i] : 0f;
                 if (allowRiver && river > 0.05f
                     && river + (perlin.noise2((cx * 16 + j) / 10f, (cy * 16 + i) / 10f) * 0.15f) > 0.8f) {
-                    base[i * 16 + j] = com.marrybye.rwg.compat.AquaCompat.getRiver(biome.riverBiome);
+                    base[i * 16 + j] = com.marrybye.rwg.compat.RwgWccCompat
+                        .selectRiverBiome(worldObj, cx * 16 + j, cy * 16 + i, biome.riverBiome);
                 }
 
                 depth = -1;
@@ -862,87 +864,71 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                 this.rand);
         }
 
-        // Exact per-column 26.4 snow & freeze pass (runs before PopulateChunkEvent.Post, matching vanilla Forge):
-        // strictly obeys each column's actual biome temperature (< 0.15F) so warm biomes never receive bleed snow and
-        // cold/frozen zones freeze water source blocks and accumulate snow cleanly.
+        // Exact per-column WCC snow & freeze pass (runs before PopulateChunkEvent.Post, matching vanilla Forge).
+        // WCC owns the single climate/temperature source: snow and water freezing are queried from WorldClimate
+        // instead of re-evaluating biome temperatures here.
         boolean doIce = TerrainGen
             .populate(this, worldObj, rand, i, j, flag, PopulateChunkEvent.Populate.EventType.ICE);
         if (doIce && !SnowfallCompat.isAbsoluteWinter(worldObj)) {
             int ox = x + 8;
             int oz = y + 8;
-            // Quick warm-chunk reject: if the chunk's climate is well above Band 1 and its primary biome is warm,
-            // skip the 256-column precipitation scan completely.
-            float centerClimateTemp = cmr.getClimateLayer()
-                .getTemperature(ox + 8, oz + 8);
-            boolean skipWarmChunk = centerClimateTemp > 0.15f && primaryBiome.baseBiome != null
-                && !primaryBiome.baseBiome.getEnableSnow()
-                && primaryBiome.baseBiome.temperature >= 0.45f;
-            if (!skipWarmChunk) {
-                for (int dx = 0; dx < 16; ++dx) {
-                    for (int dz = 0; dz < 16; ++dz) {
-                        int wx = ox + dx;
-                        int wz = oz + dz;
-                        BiomeGenBase colBiome = worldObj.getBiomeGenForCoords(wx, wz);
-                        if (colBiome == null) continue;
-                        if (!colBiome.getEnableSnow() && colBiome.temperature >= 0.45f
-                            && cmr.getClimateLayer()
-                                .getTemperature(wx, wz) >= com.marrybye.rwg.climate.ClimateLayer.TEMP_COLD_MAX) {
-                            continue;
-                        }
-                        int wy = worldObj.getPrecipitationHeight(wx, wz);
-                        if (wy <= 1 || wy >= 255) continue;
+            WorldClimate worldClimate = WorldClimate.forWorld(worldObj);
+            for (int dx = 0; dx < 16; ++dx) {
+                for (int dz = 0; dz < 16; ++dz) {
+                    int wx = ox + dx;
+                    int wz = oz + dz;
+                    BiomeGenBase colBiome = worldObj.getBiomeGenForCoords(wx, wz);
+                    if (colBiome == null) continue;
+                    int wy = worldObj.getPrecipitationHeight(wx, wz);
+                    if (wy <= 1 || wy >= 255) continue;
 
-                        // Snowfall and tree canopies sit above the real terrain column. Never let a high leaf/log
-                        // column reach the altitude snow line or receive a RWG snow cap: snow layer on cold-forest
-                        // leaves looked like stone blocks and Snowfall then tinted the leaves white.
-                        Block below = worldObj.getBlock(wx, wy - 1, wz);
-                        boolean waterBelow = below == Blocks.water || below == Blocks.flowing_water;
-                        Material belowMaterial = below.getMaterial();
-                        if (!waterBelow && (belowMaterial == Material.leaves || belowMaterial == Material.wood
-                            || belowMaterial == Material.plants
-                            || belowMaterial == Material.vine
-                            || !below.isOpaqueCube())) {
-                            continue;
-                        }
+                    // Snowfall and tree canopies sit above the real terrain column. Never let a high leaf/log
+                    // column reach the altitude snow line or receive a RWG snow cap: snow layer on cold-forest
+                    // leaves looked like stone blocks and Snowfall then tinted the leaves white.
+                    Block below = worldObj.getBlock(wx, wy - 1, wz);
+                    boolean waterBelow = below == Blocks.water || below == Blocks.flowing_water;
+                    Material belowMaterial = below.getMaterial();
+                    if (!waterBelow && (belowMaterial == Material.leaves || belowMaterial == Material.wood
+                        || belowMaterial == Material.plants
+                        || belowMaterial == Material.vine
+                        || !below.isOpaqueCube())) {
+                        continue;
+                    }
 
-                        boolean coldPeak = wy >= 96 && cmr.getClimateLayer()
-                            .getTemperature(wx, wz) < com.marrybye.rwg.climate.ClimateLayer.TEMP_COLD_MAX;
-                        boolean coldEnough = colBiome.getEnableSnow()
-                            || colBiome.getFloatTemperature(wx, wy, wz) < 0.15f
-                            || coldPeak;
-                        if (!coldEnough) continue;
+                    boolean snowy = WorldClimate.isSnowyAt(worldObj, wx, wy, wz);
+                    boolean freezing = WorldClimate.isFreezingAt(worldObj, wx, wy - 1, wz);
+                    if (!snowy && !freezing) continue;
 
-                        // 26.4 Frozen Ocean open-water channels so sea ice forms realistic floes rather than a flat
-                        // slab.
-                        boolean isOcean = BiomeDictionary.isBiomeOfType(colBiome, BiomeDictionary.Type.OCEAN)
-                            || colBiome == BiomeGenBase.frozenOcean;
-                        if (isOcean && cmr.getClimateLayer()
-                            .isFrozenOceanOpenWater(wx, wz)) {
-                            continue;
-                        }
+                    // 26.4 Frozen Ocean open-water channels so sea ice forms realistic floes rather than a flat
+                    // slab.
+                    boolean isOcean = BiomeDictionary.isBiomeOfType(colBiome, BiomeDictionary.Type.OCEAN)
+                        || colBiome == BiomeGenBase.frozenOcean;
+                    if (isOcean && worldClimate.getModel()
+                        .isFrozenOceanOpenWater(wx, wz)) {
+                        continue;
+                    }
 
-                        if ((below == Blocks.water || below == Blocks.flowing_water)
-                            && worldObj.getBlockMetadata(wx, wy - 1, wz) == 0
-                            && worldObj.getSavedLightValue(EnumSkyBlock.Block, wx, wy - 1, wz) < 10) {
-                            worldObj.setBlock(wx, wy - 1, wz, Blocks.ice, 0, 2);
-                            continue;
-                        }
+                    if (waterBelow && freezing
+                        && worldObj.getBlockMetadata(wx, wy - 1, wz) == 0
+                        && worldObj.getSavedLightValue(EnumSkyBlock.Block, wx, wy - 1, wz) < 10) {
+                        worldObj.setBlock(wx, wy - 1, wz, Blocks.ice, 0, 2);
+                        continue;
+                    }
 
-                        Block at = worldObj.getBlock(wx, wy, wz);
-                        if (at != Blocks.snow_layer && wy > ConfigRWG.seaLevel - 1
-                            && below != Blocks.ice
-                            && below != Blocks.packed_ice
-                            && below != Blocks.water
-                            && below != Blocks.flowing_water
-                            && worldObj.getSavedLightValue(EnumSkyBlock.Block, wx, wy, wz) < 10
-                            && Blocks.snow_layer.canPlaceBlockAt(worldObj, wx, wy, wz)) {
-                            worldObj.setBlock(wx, wy, wz, Blocks.snow_layer, 0, 2);
-                        }
+                    Block at = worldObj.getBlock(wx, wy, wz);
+                    if (snowy && at != Blocks.snow_layer
+                        && wy > ConfigRWG.seaLevel - 1
+                        && below != Blocks.ice
+                        && below != Blocks.packed_ice
+                        && below != Blocks.water
+                        && below != Blocks.flowing_water
+                        && worldObj.getSavedLightValue(EnumSkyBlock.Block, wx, wy, wz) < 10
+                        && Blocks.snow_layer.canPlaceBlockAt(worldObj, wx, wy, wz)) {
+                        worldObj.setBlock(wx, wy, wz, Blocks.snow_layer, 0, 2);
                     }
                 }
             }
         }
-
         MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(ichunkprovider, worldObj, rand, i, j, flag));
 
         BlockFalling.fallInstantly = false;

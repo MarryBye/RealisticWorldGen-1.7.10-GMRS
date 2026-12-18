@@ -17,7 +17,7 @@ It preserves RWG's signature realistic mountain, valley, and biome terrain while
 | Worldgen features | Disabled jungles, missing ravines/temples, broken spawn search | Revived RWG jungles (warm+humid band), standard Forge cave/ravine hooks (vanilla original caves without cave mods), scattered temples/witch huts, dry-land spawn & Stronghold search, ocean-aware `areBiomesViable` |
 | Mod compatibility | Double/triple ore & event passes on modded biomes, BOP/TC/EBXL crashes, wrong `BiomeDictionary` tags | Single-pass `decoratePrimary` for modded biomes, null-safe BOP/EBXL/TC/CC support, accurate `BiomeDictionary` tags, dynamic free biome IDs, native [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS) Vampire Forest and [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS) integration |
 | Performance | Full 256-biome `mix4` sweeps per chunk, uncached Voronoi/Perlin | Active-biome tracking + single-biome fast path, zero-GC 4×4 quart climate & bilinear island caches, bounded 3×3 island Voronoi, deterministic dominant-biome column selection, open-ocean decoration skip |
-| Configuration | File-only `rwg.cfg` | Full in-game configuration screen via [Config UI](https://github.com/MarryBye/ConfigUI-1.7.10-GMRS) plus Forge config file |
+| Configuration | File-only `rwg.cfg` | Full in-game configuration screen via [MBUI](https://github.com/MarryBye/MBUI-1.7.10-GMRS) plus Forge config file |
 
 ## Features
 
@@ -45,7 +45,8 @@ Realistic World Gen runs on Minecraft 1.7.10 with Forge 10.13.4.1614 and the GT 
 | UniMixins | 0.3.2-all | [Modrinth](https://modrinth.com/mod/unimixins) |
 | GTNHLib | 0.12.17 | [Modrinth](https://modrinth.com/mod/gtnhlib) |
 | Hodgepodge | 2.8.23 | [Modrinth](https://modrinth.com/mod/hodgepodge) |
-| Config UI | 1.3.0 | [GitHub releases](https://github.com/MarryBye/ConfigUI-1.7.10-GMRS/releases) |
+| MBUI | 1.3.1 | [GitHub releases](https://github.com/MarryBye/MBUI-1.7.10-GMRS/releases) |
+| WorldClimateController | 0.1.0 | [GitHub releases](https://github.com/MarryBye/WorldClimateController-1.7.10-GMRS/releases) |
 
 Angelica is an optional client-side rendering mod: RWG does not require it and runs on servers without it. Optional integrations: [Angelica](https://modrinth.com/mod/angelica) 2.2.52+, [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS/releases), [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS/releases), [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS/releases), [Immersive Cavegen](https://modrinth.com/mod/icg), Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, and Et Futurum Requiem.
 
@@ -74,7 +75,7 @@ Angelica is an optional client-side rendering mod: RWG does not require it and r
 
 ## Configuration
 
-All options are available in both `config/rwg.cfg` and the in-game Config UI screen:
+All options are available in both `config/rwg.cfg` and the in-game MBUI screen:
 
 - **Islands and oceans**: `Enable island world`, `Continent size`, `Land coverage`, `Island size`, `Island size scale`, `Island size variation`, `Island spacing`, `Island density`, `Island biomes` (1-3, total including coast), `Small island biomes` (1-3, default 1), `Small island frequency` (0-100), `Coast width`, `Ocean depth`, `Ocean climate variation`, `Sea level`.
 - **Generation**: Mineshafts, villages, underground water/lava lakes, emeralds, cobblestone boulders, large Thaumcraft biomes, fixed biome lists. Cave and ravine generation is delegated to Forge's standard map-generator hooks.
@@ -85,6 +86,6 @@ All options are available in both `config/rwg.cfg` and the in-game Config UI scr
 
 - **Original mod**: Realistic World Gen by **ted80**.
 - **Upstream fork**: [GTNewHorizons/Realistic-World-Gen](https://github.com/GTNewHorizons/Realistic-World-Gen) by the GT New Horizons team.
-- **GMRS Fork**: Continents/islands system, Minecraft 26.4 climate engine, seabed relief, World Preview / `/rwg_preview`, performance optimizations, Config UI screen, and cross-mod compatibility bridges by **MarryBye**.
+- **GMRS Fork**: Continents/islands system, Minecraft 26.4 climate engine, seabed relief, World Preview / `/rwg_preview`, performance optimizations, MBUI screen, and cross-mod compatibility bridges by **MarryBye**.
 
 Licensed under **GPL-3.0**. See [LICENSE](LICENSE) and source headers for full attribution and license terms.

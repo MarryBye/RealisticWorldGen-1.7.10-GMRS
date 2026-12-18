@@ -33,11 +33,8 @@ public class ConfigRWG {
     public static int landCoverage = 36;
     public static int coastWidth = 40;
     public static int oceanDepth = 26;
-    public static int oceanClimateVariation = 25;
     public static int seaLevel = 63;
     public static boolean snowfallCompat = true;
-    public static boolean neorismCompat = true;
-    public static boolean aquaCompat = true;
     public static boolean immersiveCavegenCompat = true;
 
     public static void init(FMLPreInitializationEvent event) {
@@ -195,13 +192,6 @@ public class ConfigRWG {
                 .getInt("Coast width", "Islands", 40, 8, 256, "Width of the beach and shallow coast band in blocks.");
             oceanDepth = config
                 .getInt("Ocean depth", "Islands", 26, 8, 60, "Depth of deep ocean below sea level in blocks.");
-            oceanClimateVariation = config.getInt(
-                "Ocean climate variation",
-                "Islands",
-                25,
-                0,
-                100,
-                "Scales climate zone frequency from vanilla 26.4 size (0) up to 2x smaller patches (100). Shared across oceans and land.");
             seaLevel = config
                 .getInt("Sea level", "Islands", 63, 40, 100, "Water surface height. 63 is the vanilla sea level.");
             snowfallCompat = config.getBoolean(
@@ -209,16 +199,6 @@ public class ConfigRWG {
                 "Compatibility",
                 true,
                 "Let Snowfall own absolute winter snow and ice instead of adding a second snow pass.");
-            neorismCompat = config.getBoolean(
-                "Neorism compatibility",
-                "Compatibility",
-                true,
-                "Generate the Neorism Vampire Forest as a cold-band RWG land biome when Neorism is installed.");
-            aquaCompat = config.getBoolean(
-                "Aqua Acrobatics compatibility",
-                "Compatibility",
-                true,
-                "Use Aqua Acrobatics 26.4 ocean and river biomes (Ocean, Deep Ocean, warm, lukewarm, cold, frozen and deep variants, River, Frozen River) instead of RWG/vanilla water biomes.");
             immersiveCavegenCompat = config.getBoolean(
                 "Immersive Cavegen compatibility",
                 "Compatibility",
@@ -284,16 +264,10 @@ public class ConfigRWG {
             .set(coastWidth);
         config.get("Islands", "Ocean depth", 26)
             .set(oceanDepth);
-        config.get("Islands", "Ocean climate variation", 25)
-            .set(oceanClimateVariation);
         config.get("Islands", "Sea level", 63)
             .set(seaLevel);
         config.get("Compatibility", "Snowfall compatibility", true)
             .set(snowfallCompat);
-        config.get("Compatibility", "Neorism compatibility", true)
-            .set(neorismCompat);
-        config.get("Compatibility", "Aqua Acrobatics compatibility", true)
-            .set(aquaCompat);
         config.get("Compatibility", "Immersive Cavegen compatibility", true)
             .set(immersiveCavegenCompat);
         for (int i = 0; i < biomeIDs.length; i++) {

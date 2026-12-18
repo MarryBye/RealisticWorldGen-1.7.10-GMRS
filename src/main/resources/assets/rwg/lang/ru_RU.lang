@@ -32,8 +32,6 @@ config.rwg.coastWidth=Ширина побережья
 config.rwg.coastWidth.tooltip=Ширина полосы пляжа и мелководья в блоках.
 config.rwg.oceanDepth=Глубина океана
 config.rwg.oceanDepth.tooltip=Глубина открытого океана ниже уровня моря в блоках.
-config.rwg.oceanClimateVariation=Разброс климата океанов
-config.rwg.oceanClimateVariation.tooltip=Увеличивает частоту климатических зон от стандартного масштаба 26.4 (0) до в 2 раза более компактных зон (100) для суши и океанов.
 config.rwg.seaLevel=Уровень моря
 config.rwg.seaLevel.tooltip=Высота поверхности воды. 63 — ванильный уровень моря.
 
@@ -56,10 +54,6 @@ config.rwg.fixedBiomeListsForNewWorlds.tooltip=Использовать фикс
 
 config.rwg.snowfallCompat=Совместимость со Snowfall
 config.rwg.snowfallCompat.tooltip=Позволить Snowfall управлять снегом и льдом абсолютной зимы вместо второго прохода снега.
-config.rwg.neorismCompat=Совместимость с Neorism
-config.rwg.neorismCompat.tooltip=Генерировать вампирский лес Neorism как полноценный холодный наземный биом RWG.
-config.rwg.aquaCompat=Совместимость с Aqua Acrobatics
-config.rwg.aquaCompat.tooltip=Использовать океанские и речные биомы Aqua Acrobatics 26.4 вместо водных биомов RWG и ванильного Minecraft.
 config.rwg.immersiveCavegenCompat=Совместимость с Immersive Cavegen
 config.rwg.immersiveCavegenCompat.tooltip=Адаптировать стили пещер биомов RWG к Immersive Cavegen, если он установлен. Без него остаются оригинальные пещеры.
 

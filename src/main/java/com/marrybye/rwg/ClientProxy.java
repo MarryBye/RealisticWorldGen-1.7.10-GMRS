@@ -3,7 +3,7 @@ package com.marrybye.rwg;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 
-import com.marrybye.configui.api.ConfigUiRegistry;
+import com.marrybye.mbui.api.MbUiRegistry;
 import com.marrybye.rwg.client.GuiRwgEffectiveness;
 import com.marrybye.rwg.client.GuiRwgPreview;
 import com.marrybye.rwg.client.RwgConfigProvider;
@@ -19,7 +19,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
-        ConfigUiRegistry.register(new RwgConfigProvider());
+        MbUiRegistry.register(new RwgConfigProvider());
     }
 
     @Override
