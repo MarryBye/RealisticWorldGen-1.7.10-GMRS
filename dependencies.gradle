@@ -41,5 +41,6 @@ dependencies {
 
     // Optional Immersive Cavegen in the dev test client so cave compatibility can be tested without bundling it.
     // RWG only reaches it through reflection at runtime; it is never a compile or published dependency.
-    runtimeOnlyNonPublishable("maven.modrinth:icg:1.2g-hotfix5")
+    // Deobfuscate the published jar for the MCP-named dev runtime; its coremod injects SRG field references.
+    runtimeOnlyNonPublishable rfg.deobf("maven.modrinth:icg:1.2g-hotfix5")
 }
