@@ -24,6 +24,8 @@ import net.minecraftforge.common.BiomeDictionary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
+import com.marrybye.mbui.ui.UiContextMenu;
+import com.marrybye.mbui.ui.UiIcons;
 import com.marrybye.rwg.network.PacketPreviewTeleport;
 import com.marrybye.rwg.network.RwgNetwork;
 import com.marrybye.worldclimatecontroller.api.ClimateBands;
@@ -178,9 +180,7 @@ public class GuiRwgPreview extends GuiScreen {
     private boolean hasSelection = false;
     private int selectedX = 0;
     private int selectedZ = 0;
-    private long lastClickMs = 0L;
-    private int lastClickPx = -1;
-    private int lastClickPz = -1;
+    private final UiContextMenu contextMenu = new UiContextMenu();
     private boolean temperatureMode = false;
     private boolean showStructures = true;
 
@@ -327,6 +327,7 @@ public class GuiRwgPreview extends GuiScreen {
     @Override
     public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
+        contextMenu.close();
         generationSeq.incrementAndGet();
         if (mapResource != null) {
             mc.getTextureManager()
@@ -369,8 +370,7 @@ public class GuiRwgPreview extends GuiScreen {
                 break;
             case BTN_TELEPORT:
                 if (inGame && canTeleport && hasSelection) {
-                    RwgNetwork.CHANNEL.sendToServer(new PacketPreviewTeleport(selectedX, selectedZ));
-                    mc.displayGuiScreen(null);
+                    teleportTo(selectedX, selectedZ);
                 }
                 break;
             case BTN_RECENTER:
@@ -427,6 +427,10 @@ public class GuiRwgPreview extends GuiScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
+        if (keyCode == Keyboard.KEY_ESCAPE && contextMenu.isOpen()) {
+            contextMenu.close();
+            return;
+        }
         if (keyCode == Keyboard.KEY_ESCAPE) {
             if (!inGame) {
                 readInputs();
@@ -448,6 +452,9 @@ public class GuiRwgPreview extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (contextMenu.mouseClicked(mouseX, mouseY, mouseButton)) {
+            return;
+        }
         super.mouseClicked(mouseX, mouseY, mouseButton);
         seedField.mouseClicked(mouseX, mouseY, mouseButton);
         sizeField.mouseClicked(mouseX, mouseY, mouseButton);
@@ -455,8 +462,8 @@ public class GuiRwgPreview extends GuiScreen {
         centerZField.mouseClicked(mouseX, mouseY, mouseButton);
 
         // Map click handling:
-        // - In-game (/rwg_preview): left-click selects a chunk (double-click teleports!), right-click recenters.
-        // - Create World preview: left-click recenters on that spot.
+        // - In-game (/rwg_preview): left-click selects a chunk, right-click opens the context menu.
+        // - Create World preview: left-click recenters on that spot, right-click opens the context menu.
         if (currentResult != null && mouseX >= mapX
             && mouseX < mapX + mapDrawSize
             && mouseY >= mapY
@@ -466,49 +473,70 @@ public class GuiRwgPreview extends GuiScreen {
             PreviewResult res = currentResult;
             int wx = res.minX + (int) Math.round((px + 0.5D) * res.blocksPerPixel);
             int wz = res.minZ + (int) Math.round((pz + 0.5D) * res.blocksPerPixel);
-            if (inGame) {
-                if (mouseButton == 0) {
-                    long now = System.currentTimeMillis();
-                    boolean isDouble = hasSelection && (now - lastClickMs) < 350L
-                        && Math.abs(px - lastClickPx) <= 3
-                        && Math.abs(pz - lastClickPz) <= 3;
-                    lastClickMs = now;
-                    lastClickPx = px;
-                    lastClickPz = pz;
-
-                    // Snap to exact nearby structure center if user clicked on a structure marker dot!
-                    List<StructureMarker> near = findStructuresNearPixel(res, px, pz, wx >> 4, wz >> 4);
-                    if (!near.isEmpty()) {
-                        selectedX = near.get(0).worldX;
-                        selectedZ = near.get(0).worldZ;
-                    } else {
-                        selectedX = wx;
-                        selectedZ = wz;
-                    }
-                    hasSelection = true;
-                    if (teleportButton != null) teleportButton.enabled = canTeleport;
-                    if (recenterButton != null) recenterButton.enabled = true;
-                    textureDirty = true;
-
-                    if (isDouble && canTeleport) {
-                        RwgNetwork.CHANNEL.sendToServer(new PacketPreviewTeleport(selectedX, selectedZ));
-                        mc.displayGuiScreen(null);
-                    }
-                } else if (mouseButton == 1) {
+            if (mouseButton == 1) {
+                if (inGame) {
+                    selectAt(res, px, pz, wx, wz);
+                    openContextMenu(selectedX, selectedZ, mouseX, mouseY);
+                } else {
+                    openContextMenu(wx, wz, mouseX, mouseY);
+                }
+            } else if (mouseButton == 0) {
+                if (inGame) {
+                    selectAt(res, px, pz, wx, wz);
+                } else {
                     centerX = wx;
                     centerZ = wz;
                     centerXField.setText(Integer.toString(centerX));
                     centerZField.setText(Integer.toString(centerZ));
                     startGeneration();
                 }
-            } else if (mouseButton == 0) {
-                centerX = wx;
-                centerZ = wz;
-                centerXField.setText(Integer.toString(centerX));
-                centerZField.setText(Integer.toString(centerZ));
-                startGeneration();
             }
         }
+    }
+
+    private void selectAt(PreviewResult res, int px, int pz, int wx, int wz) {
+        List<StructureMarker> near = findStructuresNearPixel(res, px, pz, wx >> 4, wz >> 4);
+        if (!near.isEmpty()) {
+            selectedX = near.get(0).worldX;
+            selectedZ = near.get(0).worldZ;
+        } else {
+            selectedX = wx;
+            selectedZ = wz;
+        }
+        hasSelection = true;
+        if (teleportButton != null) teleportButton.enabled = canTeleport;
+        if (recenterButton != null) recenterButton.enabled = true;
+        textureDirty = true;
+    }
+
+    private void openContextMenu(final int targetX, final int targetZ, int mouseX, int mouseY) {
+        contextMenu.clearItems();
+        contextMenu.addItem(I18n.format("rwg.preview.context.copy_coords"), UiIcons.COPY, new Runnable() {
+
+            @Override
+            public void run() {
+                GuiScreen.setClipboardString(targetX + " " + targetZ);
+            }
+        });
+        contextMenu.addItem(I18n.format("rwg.preview.context.teleport"), UiIcons.TELEPORT, new Runnable() {
+
+            @Override
+            public void run() {
+                if (inGame && canTeleport) {
+                    teleportTo(targetX, targetZ);
+                }
+            }
+        })
+            .setEnabled(inGame && canTeleport);
+        contextMenu.open(mouseX, mouseY);
+    }
+
+    private void teleportTo(int targetX, int targetZ) {
+        if (!inGame || !canTeleport) {
+            return;
+        }
+        RwgNetwork.CHANNEL.sendToServer(new PacketPreviewTeleport(targetX, targetZ));
+        mc.displayGuiScreen(null);
     }
 
     @Override
@@ -1146,7 +1174,8 @@ public class GuiRwgPreview extends GuiScreen {
         super.drawScreen(mouseX, mouseY, partialTicks);
 
         // Hover tooltip over map pixels
-        if (res != null && mouseX >= mapX
+        if (res != null && !contextMenu.isOpen()
+            && mouseX >= mapX
             && mouseX < mapX + mapDrawSize
             && mouseY >= mapY
             && mouseY < mapY + mapDrawSize) {
@@ -1190,6 +1219,7 @@ public class GuiRwgPreview extends GuiScreen {
             }
             drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
         }
+        contextMenu.render(mouseX, mouseY);
     }
 
     private void drawLegendEntry(int x, int y, StructureType type) {
