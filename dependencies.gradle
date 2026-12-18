@@ -1,5 +1,29 @@
 // Add your dependencies here
 
+// Shared MarryBye mods use the newest local dev jar from the sibling repository when it exists; otherwise they
+// fall back to the latest published GitHub release on JitPack. Fallback coordinates are non-transitive because
+// every mod declares the GTNH stack and its own-mod dependencies explicitly.
+def ownMod = { String repoName, String githubRelease ->
+    def baseName = repoName.replace("-1.7.10-GMRS", "").toLowerCase()
+    def dir = file("../${repoName}/build/libs")
+    def jars = dir.isDirectory()
+        ? (dir.listFiles() ?: []).findAll {
+            it.isFile() &&
+            it.name.toLowerCase().endsWith("-dev.jar") &&
+            it.name.toLowerCase().startsWith(baseName)
+        }
+        : []
+    if (!jars.isEmpty()) {
+        def jar = jars.max { it.lastModified() }
+        logger.lifecycle("[own-mod] ${repoName}: local build ${jar.name}")
+        return files(jar)
+    }
+    logger.lifecycle("[own-mod] ${repoName}: GitHub release ${githubRelease} via JitPack")
+    def dependency = dependencies.create("com.github.MarryBye:${repoName}:${githubRelease}:dev")
+    dependency.transitive = false
+    return dependency
+}
+
 dependencies {
     // Required GTNH runtime stack.
     api("com.github.GTNewHorizons:GTNHLib:0.12.17:dev")
@@ -8,37 +32,19 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.52:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:lwjgl3ify:3.1.1:dev")
 
-    implementation("com.github.MarryBye:MBUI-1.7.10-GMRS:2.0.0:dev")
-    implementation("com.github.MarryBye:WorldClimateController-1.7.10-GMRS:0.1.0:dev")
+    // Own mods: local sibling build first, latest GitHub release second.
+    implementation(ownMod("MBUI-1.7.10-GMRS", "2.0.0"))
+    implementation(ownMod("WorldClimateController-1.7.10-GMRS", "0.1.0"))
 
     // Optional biome providers. Only loaded when the matching mod is present.
     compileOnly rfg.deobf("curse.maven:biomes-o-plenty-220318:2499612")
     compileOnly("curse.maven:extrabiomesxl-60041:2273301")
 
-    // Dev client testing set. Prefer the freshly built sibling jars so the RWG client always tests the current
-    // working tree. If the siblings have not been built, fall back to their latest JitPack release.
-    def siblingDevJar = { String projectName ->
-        def dir = file("../${projectName}/build/libs")
-        if (!dir.isDirectory()) {
-            return null
-        }
-        def jars = dir.listFiles()
-            .findAll { it.isFile() && it.name.endsWith("-dev.jar") }
-        return jars.isEmpty() ? null : jars.max { it.lastModified() }
-    }
-    def testMods = [
-        "AquaAcrobatics-1.7.10-GMRS" : "1.0.3",
-        "Snowfall-1.7.10-GMRS"       : "1.1.0",
-        "Neorism-1.7.10-GMRS"        : "0.9.2"
-    ]
-    testMods.each { projectName, releaseVersion ->
-        def localJar = siblingDevJar(projectName)
-        if (localJar != null) {
-            runtimeOnlyNonPublishable files(localJar)
-        } else {
-            runtimeOnlyNonPublishable("com.github.MarryBye:${projectName}:${releaseVersion}:dev")
-        }
-    }
+    // Dev client testing set. Each companion uses its newest local build when present, otherwise its latest
+    // published GitHub release, so the RWG client always tests the current workspace.
+    runtimeOnlyNonPublishable(ownMod("AquaAcrobatics-1.7.10-GMRS", "1.6.0"))
+    runtimeOnlyNonPublishable(ownMod("Snowfall-1.7.10-GMRS", "1.4.0"))
+    runtimeOnlyNonPublishable(ownMod("Neorism-1.7.10-GMRS", "0.11.0"))
 
     // Optional Immersive Cavegen in the dev test client so cave compatibility can be tested without bundling it.
     // RWG only reaches it through reflection at runtime; it is never a compile or published dependency.
