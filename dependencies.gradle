@@ -51,3 +51,12 @@ dependencies {
     // Deobfuscate the published jar for the MCP-named dev runtime; its coremod injects SRG field references.
     runtimeOnlyNonPublishable rfg.deobf("maven.modrinth:icg:1.2g-hotfix5")
 }
+// Angelica is a client-side renderer. Keep it on the dev client classpath but exclude it from the dev dedicated
+// server, where its ThreadedBlockData mixin crashes during bootstrap.
+tasks.withType(org.gradle.api.tasks.JavaExec).configureEach { task ->
+    if (task.name.startsWith("runServer")) {
+        task.doFirst {
+            classpath = classpath.filter { file -> !file.name.toLowerCase().startsWith("angelica-") }
+        }
+    }
+}
