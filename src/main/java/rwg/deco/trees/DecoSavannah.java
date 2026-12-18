@@ -35,25 +35,7 @@ public class DecoSavannah extends WorldGenerator {
                 world.setBlock(x, y + i, z, Blocks.log2, 0, 0);
             }
             genLeaves(world, rand, x, y + h, z);
-
-            int sh, eh, dir;
-            float xd, yd, c;
-
-            for (int a = 7 - 1 + rand.nextInt(3); a > -1; a--) {
-                sh = bh + rand.nextInt(6 - 2);
-                eh = h - (int) ((h - sh) * 1f);
-                dir = rand.nextInt(360);
-                xd = (float) Math.cos(dir * Math.PI / 180f) * 2f;
-                yd = (float) Math.sin(dir * Math.PI / 180f) * 2f;
-                c = 1;
-
-                while (sh < h) {
-                    world.setBlock(x + (int) (xd * c), y + sh, z + (int) (yd * c), Blocks.log2, 0, 0);
-                    sh++;
-                    c += 0.5f;
-                }
-                genLeaves(world, rand, x + (int) (xd * c), y + sh, z + (int) (yd * c));
-            }
+            growBranches(world, rand, x, y, z, bh, h, 7 - 1 + rand.nextInt(3), 4);
         } else if (type == 1) {
             int h = 6 + rand.nextInt(3);
             int bh = h - 3;
@@ -62,25 +44,7 @@ public class DecoSavannah extends WorldGenerator {
                 world.setBlock(x, y + i, z, Blocks.log2, 0, 0);
             }
             genLeaves(world, rand, x, y + h, z);
-
-            int sh, eh, dir;
-            float xd, yd, c;
-
-            for (int a = 1 + rand.nextInt(2); a > -1; a--) {
-                sh = bh + rand.nextInt(3 - 1);
-                eh = h - (int) ((h - sh) * 0.25f);
-                dir = rand.nextInt(360);
-                xd = (float) Math.cos(dir * Math.PI / 180f) * 2f;
-                yd = (float) Math.sin(dir * Math.PI / 180f) * 2f;
-                c = 1;
-
-                while (sh < h) {
-                    world.setBlock(x + (int) (xd * c), y + sh, z + (int) (yd * c), Blocks.log2, 0, 0);
-                    sh++;
-                    c += 0.5f;
-                }
-                genLeaves(world, rand, x + (int) (xd * c), y + sh, z + (int) (yd * c));
-            }
+            growBranches(world, rand, x, y, z, bh, h, 1 + rand.nextInt(2), 2);
         } else if (type == 2) {
             int h = 12 + rand.nextInt(5);
             int bh = h - 3;
@@ -89,28 +53,60 @@ public class DecoSavannah extends WorldGenerator {
                 world.setBlock(x, y + i, z, Blocks.log2, 0, 0);
             }
             genLeaves(world, rand, x, y + h, z);
-
-            int sh, eh, dir;
-            float xd, yd, c;
-
-            for (int a = 1 + rand.nextInt(2); a > -1; a--) {
-                sh = bh + rand.nextInt(3 - 1);
-                eh = h - (int) ((h - sh) * 0.25f);
-                dir = rand.nextInt(360);
-                xd = (float) Math.cos(dir * Math.PI / 180f) * 2f;
-                yd = (float) Math.sin(dir * Math.PI / 180f) * 2f;
-                c = 1;
-
-                while (sh < h) {
-                    world.setBlock(x + (int) (xd * c), y + sh, z + (int) (yd * c), Blocks.log2, 0, 0);
-                    sh++;
-                    c += 0.5f;
-                }
-                genLeaves(world, rand, x + (int) (xd * c), y + sh, z + (int) (yd * c));
-            }
+            growBranches(world, rand, x, y, z, bh, h, 1 + rand.nextInt(2), 2);
         }
 
         return true;
+    }
+
+    /**
+     * Grows branches as connected log lines from the trunk and places each canopy at the actual branch tip. The
+     * upstream generator sampled discrete points with growing horizontal steps and placed the canopy one step beyond
+     * the last log, which left detached branch/canopy blocks floating in the air.
+     */
+    private void growBranches(World world, Random rand, int x, int y, int z, int bh, int treeHeight, int count,
+        int startRange) {
+        for (int a = count; a > -1; a--) {
+            int start = bh + rand.nextInt(startRange);
+            int dir = rand.nextInt(360);
+            float xd = (float) Math.cos(dir * Math.PI / 180f) * 2f;
+            float yd = (float) Math.sin(dir * Math.PI / 180f) * 2f;
+            float c = 1f;
+            int sh = start;
+            int px = x;
+            int py = y + sh;
+            int pz = z;
+
+            while (sh < treeHeight) {
+                int nx = x + (int) (xd * c);
+                int ny = y + sh;
+                int nz = z + (int) (yd * c);
+                placeLogLine(world, px, py, pz, nx, ny, nz);
+                px = nx;
+                py = ny;
+                pz = nz;
+                sh++;
+                c += 0.5f;
+            }
+            genLeaves(world, rand, px, py, pz);
+        }
+    }
+
+    private void placeLogLine(World world, int x0, int y0, int z0, int x1, int y1, int z1) {
+        int dx = x1 - x0;
+        int dy = y1 - y0;
+        int dz = z1 - z0;
+        int steps = Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
+        if (steps <= 0) {
+            world.setBlock(x1, y1, z1, Blocks.log2, 0, 0);
+            return;
+        }
+        for (int i = 1; i <= steps; i++) {
+            int sx = x0 + Math.round(dx * (i / (float) steps));
+            int sy = y0 + Math.round(dy * (i / (float) steps));
+            int sz = z0 + Math.round(dz * (i / (float) steps));
+            world.setBlock(sx, sy, sz, Blocks.log2, 0, 0);
+        }
     }
 
     public void genLeaves(World world, Random rand, int x, int y, int z) {

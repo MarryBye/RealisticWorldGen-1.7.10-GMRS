@@ -54,21 +54,23 @@ public class DecoShrub extends WorldGenerator {
     }
 
     public void buildLeaves(World world, int x, int y, int z, int size) {
-        Block b = world.getBlock(x, y - 2, z);
+        Block b = world.getBlock(x, y - 1, z);
         if (b.getMaterial() == Material.grass || b.getMaterial() == Material.ground
             || (sand && b.getMaterial() == Material.sand)) {
-            if (world.getBlock(x, y - 1, z) != Blocks.water) {
-                for (int i = -size; i <= size; i++) {
-                    for (int j = -1; j <= 1; j++) {
-                        for (int k = -size; k <= size; k++) {
-                            if (Math.abs(i) + Math.abs(j) + Math.abs(k) <= size) {
-                                buildBlock(world, x + i, y + j, z + k, leaveBlock, leaveMeta);
-                            }
+            if (world.getBlock(x, y, z)
+                .getMaterial() == Material.water) {
+                return;
+            }
+            for (int i = -size; i <= size; i++) {
+                for (int j = 0; j <= 2; j++) {
+                    for (int k = -size; k <= size; k++) {
+                        if (Math.abs(i) + Math.abs(j - 1) + Math.abs(k) <= size) {
+                            buildBlock(world, x + i, y + j, z + k, leaveBlock, leaveMeta);
                         }
                     }
                 }
-                world.setBlock(x, y - 1, z, logBlock, logMeta, 0);
             }
+            world.setBlock(x, y, z, logBlock, logMeta, 0);
         }
     }
 

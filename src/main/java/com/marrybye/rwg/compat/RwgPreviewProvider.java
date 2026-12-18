@@ -64,9 +64,8 @@ public final class RwgPreviewProvider implements PreviewDataProvider {
         long h = 0x9E3779B97F4A7C15L;
         int[] values = { ConfigRWG.continentSize, ConfigRWG.islandSize, ConfigRWG.islandSizeScale,
             ConfigRWG.islandDistance, ConfigRWG.islandDensity, ConfigRWG.islandSizeVariation,
-            ConfigRWG.islandBiomeCount, ConfigRWG.smallIslandBiomeCount, ConfigRWG.smallIslandDensity,
-            ConfigRWG.landCoverage, ConfigRWG.coastWidth, ConfigRWG.oceanDepth, ConfigRWG.seaLevel,
-            ConfigRWG.enableIslandWorld ? 1 : 0 };
+            ConfigRWG.islandBiomeCount, ConfigRWG.landCoverage, ConfigRWG.coastWidth, ConfigRWG.oceanDepth,
+            ConfigRWG.seaLevel, ConfigRWG.enableIslandWorld ? 1 : 0 };
         for (int value : values) {
             h = (h ^ value) * 0x100000001B3L;
         }

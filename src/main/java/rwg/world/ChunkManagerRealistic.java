@@ -88,14 +88,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         }
     };
 
-    private final ThreadLocal<float[]> smallScratch = new ThreadLocal<float[]>() {
-
-        @Override
-        protected float[] initialValue() {
-            return new float[7];
-        }
-    };
-
     protected ChunkManagerRealistic() {
         this.biomesToSpawnIn = new ArrayList<BiomeGenBase>();
         if (RWGBiomes.baseTemperateForest != null) this.biomesToSpawnIn.add(RWGBiomes.baseTemperateForest);
@@ -317,15 +309,15 @@ public class ChunkManagerRealistic extends WorldChunkManager {
             if (ocean < SHALLOW_OCEAN_MAX) {
                 output = RwgWccCompat.selectOcean(seed, par1, par2, ocean < DEEP_OCEAN_MAX);
             } else {
-                float[] small = smallScratch.get();
-                if (islandLayer.sampleSmallIsland(par1, par2, small)) {
-                    int centerX = Math.round(small[0]);
-                    int centerZ = Math.round(small[1]);
+                float[] island = islandScratch.get();
+                if (islandLayer.sampleIsland(par1, par2, island)) {
+                    int centerX = Math.round(island[0]);
+                    int centerZ = Math.round(island[1]);
                     climate.sampleClimate(centerX, centerZ, scratch);
-                    int cellX = Math.round(small[5]);
-                    int cellZ = Math.round(small[6]);
-                    int budget = islandLayer.getSmallIslandBiomeCount();
-                    int siteIndex = Math.round(small[3]);
+                    int cellX = Math.round(island[5]);
+                    int cellZ = Math.round(island[6]);
+                    int budget = islandLayer.getIslandBiomeCount();
+                    int siteIndex = Math.round(island[3]);
                     BiomeRole role;
                     int regionX;
                     int regionZ;
@@ -344,38 +336,9 @@ public class ChunkManagerRealistic extends WorldChunkManager {
                     }
                     output = RwgWccCompat
                         .selectIslandLand(seed, par1, par2, scratch[0], scratch[1], role, regionX, regionZ);
-                } else {
-                    float[] island = islandScratch.get();
-                    if (islandLayer.sampleIsland(par1, par2, island)) {
-                        int centerX = Math.round(island[0]);
-                        int centerZ = Math.round(island[1]);
-                        climate.sampleClimate(centerX, centerZ, scratch);
-                        int cellX = Math.round(island[5]);
-                        int cellZ = Math.round(island[6]);
-                        int budget = islandLayer.getIslandBiomeCount();
-                        int siteIndex = Math.round(island[3]);
-                        BiomeRole role;
-                        int regionX;
-                        int regionZ;
-                        if (budget <= 1) {
-                            role = BiomeRole.LAND;
-                            regionX = cellX * 16;
-                            regionZ = cellZ * 16;
-                        } else if (ocean <= COAST_MAX) {
-                            role = BiomeRole.COAST;
-                            regionX = cellX * 16;
-                            regionZ = cellZ * 16;
-                        } else {
-                            role = BiomeRole.LAND;
-                            regionX = cellX * 16 + siteIndex;
-                            regionZ = cellZ * 16 + siteIndex;
-                        }
-                        output = RwgWccCompat
-                            .selectIslandLand(seed, par1, par2, scratch[0], scratch[1], role, regionX, regionZ);
-                    } else if (ocean <= COAST_MAX) {
-                        climate.sampleClimate(par1, par2, scratch);
-                        output = RwgWccCompat.selectLand(seed, par1, par2, scratch[0], scratch[1], BiomeRole.COAST);
-                    }
+                } else if (ocean <= COAST_MAX) {
+                    climate.sampleClimate(par1, par2, scratch);
+                    output = RwgWccCompat.selectLand(seed, par1, par2, scratch[0], scratch[1], BiomeRole.COAST);
                 }
             }
         }
@@ -402,37 +365,7 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         if (!ConfigRWG.enableIslandWorld || ocean > SHALLOW_OCEAN_MAX) {
             h = calculateRiver(x, y, riverStrength, h);
         }
-        if (isSmallIslandColumn(x, y, ocean)) {
-            h = getSmallIslandHeight(x, y, ocean);
-        }
         return applyCoastProfile(x, y, h, ocean);
-    }
-
-    /** True when this column is part of a tiny open-ocean island. */
-    public boolean isSmallIslandColumn(int x, int z, float ocean) {
-        return ConfigRWG.enableIslandWorld && ocean >= SHALLOW_OCEAN_MAX && islandLayer.isSmallIslandColumn(x, z);
-    }
-
-    /**
-     * Gentle low islet height profile for tiny open-ocean islands. Their mask value determines the rise above sea
-     * level, keeping the islets small and visible regardless of the chosen biome's full-size mountain noise.
-     */
-    public float getSmallIslandHeight(int x, int z, float ocean) {
-        float signed = ocean - 1.0F;
-        if (signed < -(1.0F - SHALLOW_OCEAN_MAX)) {
-            signed = -(1.0F - SHALLOW_OCEAN_MAX);
-        }
-        if (signed > 1.0F) {
-            signed = 1.0F;
-        }
-        float relief = perlin.noise2(x / 17.0F, z / 17.0F) * 1.4F + perlin.noise2(x / 7.0F, z / 7.0F) * 0.5F;
-        if (relief > 1.8F) {
-            relief = 1.8F;
-        } else if (relief < -1.8F) {
-            relief = -1.8F;
-        }
-        float mask = Math.max(0.25F, Math.min(1.0F, signed + 0.5F));
-        return ConfigRWG.seaLevel + 3.0F + signed * 7.0F + relief * mask;
     }
 
     public float getNoiseWithRiverOceanAt(int x, int y, float river, float ocean) {
@@ -456,9 +389,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         float h = biome.rNoise(perlin, cell, x, z, ocean, 1f, river);
         if (!ConfigRWG.enableIslandWorld || ocean > SHALLOW_OCEAN_MAX) {
             h = calculateRiver(x, z, riverStrength, h);
-        }
-        if (isSmallIslandColumn(x, z, ocean)) {
-            h = getSmallIslandHeight(x, z, ocean);
         }
         return applyCoastProfile(x, z, h, ocean);
     }

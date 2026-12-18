@@ -117,26 +117,6 @@ public class RwgConfigProvider implements MbConfigScreenProvider {
             1);
         builder.integer(
             world,
-            "config.rwg.smallIslandBiomeCount",
-            "config.rwg.smallIslandBiomeCount.tooltip",
-            () -> ConfigRWG.smallIslandBiomeCount,
-            value -> ConfigRWG.smallIslandBiomeCount = value,
-            1,
-            1,
-            3,
-            1);
-        builder.integer(
-            world,
-            "config.rwg.smallIslandDensity",
-            "config.rwg.smallIslandDensity.tooltip",
-            () -> ConfigRWG.smallIslandDensity,
-            value -> ConfigRWG.smallIslandDensity = value,
-            65,
-            0,
-            100,
-            5);
-        builder.integer(
-            world,
             "config.rwg.coastWidth",
             "config.rwg.coastWidth.tooltip",
             () -> ConfigRWG.coastWidth,

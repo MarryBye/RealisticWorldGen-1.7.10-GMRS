@@ -362,15 +362,6 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
             }
         }
 
-        // MAIN BIOME CHECK
-        RealisticBiomeBase b = null;
-        for (int a = 0; a < activeBiomeCount; a++) {
-            int id = activeBiomes[a];
-            if (hugeRender[4 * 9 + 4][id] > 0.95f) {
-                b = RealisticBiomeBase.getBiome(id);
-            }
-        }
-
         // RENDER HUGE 1
         for (i = 0; i < 4; i++) {
             for (j = 0; j < 4; j++) {
@@ -451,12 +442,8 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
         }
 
         // CREATE BIOMES ARRAY: pick the dominant biome deterministically per column. The height still blends all
-        // active biomes smoothly below, but biome IDs/borders stay coherent instead of dithering with 15-block noise.
-        boolean pickBiome = b == null;
-        if (!pickBiome) {
-            Arrays.fill(biomes, b);
-        }
-
+        // active biomes smoothly below, while each column keeps its own coast/ocean/land surface so a neighbouring
+        // biome can never paint savanna grass or desert sand over a beach column.
         float river, ocean;
         for (i = 0; i < 16; i++) {
             for (j = 0; j < 16; j++) {
@@ -482,20 +469,12 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
 
                 float rFactor = riverColumnScratch[0];
                 float rBed = riverColumnScratch[1];
-                int bestBiome = activeBiomes[0];
-                float bestWeight = -1f;
-                boolean smallColumn = ConfigRWG.enableIslandWorld && cmr.isSmallIslandColumn(wx, wy, ocean);
 
                 for (int a = 0; a < activeBiomeCount; a++) {
                     k = activeBiomes[a];
                     float w = weights[k];
                     if (w > 0f) {
                         RealisticBiomeBase rb = RealisticBiomeBase.getBiome(k);
-                        if (pickBiome && w > bestWeight) {
-                            bestWeight = w;
-                            bestBiome = k;
-                        }
-
                         if (l == 312) {
                             mapGenBiomes[k] = w;
                         }
@@ -505,14 +484,11 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                         testHeight[i * 16 + j] += h * w;
                     }
                 }
-                if (smallColumn) {
-                    // Tiny open-ocean islets are smaller than RWG's biome blending kernel: use their single biome
-                    // directly and a gentle low-islet height profile so they stay visible and keep their biome limit.
-                    biomes[j * 16 + i] = cmr.getBiomeDataAt(wx, wy, ocean);
-                    testHeight[i * 16 + j] = cmr.getSmallIslandHeight(wx, wy, ocean);
-                } else if (pickBiome) {
-                    biomes[j * 16 + i] = RealisticBiomeBase.getBiome(bestBiome);
-                }
+                // Surface blocks and the chunk biome array follow the same global per-column selection that WCC
+                // uses for coast/land/ocean roles, while heights keep the RWG multi-biome blend above. This keeps
+                // beach columns sand, prevents a dominant inland biome from painting over coast/ocean columns, and
+                // makes the biome array agree with decoration and Aqua ocean/coral placement column by column.
+                biomes[j * 16 + i] = cmr.getBiomeDataAt(wx, wy, ocean);
                 testHeight[i * 16 + j] = cmr.applyCoastProfile(wx, wy, testHeight[i * 16 + j], ocean);
             }
         }
