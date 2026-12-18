@@ -17,9 +17,7 @@ public class CommonProxy {
 
     public void init(FMLInitializationEvent event) {}
 
-    public void openInGamePreview(long seed, int playerX, int playerZ, boolean legacyBiomeLists, boolean canTeleport) {}
-
-    public void openEffectiveness(boolean recording, long durationMs, MetricsSnapshot snapshot) {}
+    public void openEffectiveness(boolean recording, long durationMs, MetricsSnapshot snapshot, String reportPath) {}
 
     public void clearPreviewCache() {}
 }

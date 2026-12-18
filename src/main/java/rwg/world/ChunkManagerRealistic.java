@@ -440,6 +440,30 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     }
 
     /**
+     * Preview-only surface height for an already resolved biome and ocean mask. Open ocean skips river Voronoi work
+     * and returns {@link IslandLayer#seaFloor} directly, matching the chunk generator's fast path; coast, island and
+     * land columns follow the same river and coast blending as {@link #getNoiseAt(int, int)}.
+     */
+    public float getPreviewHeightAt(int x, int z, float ocean, RealisticBiomeBase biome) {
+        if (biome == null) {
+            biome = RealisticBiomeBase.woodhills;
+        }
+        if (ConfigRWG.enableIslandWorld && ocean <= SHALLOW_OCEAN_MAX) {
+            return IslandLayer.seaFloor(perlin, x, z, ocean);
+        }
+        float riverStrength = getRiverStrength(x, z);
+        float river = riverStrength + 1f;
+        float h = biome.rNoise(perlin, cell, x, z, ocean, 1f, river);
+        if (!ConfigRWG.enableIslandWorld || ocean > SHALLOW_OCEAN_MAX) {
+            h = calculateRiver(x, z, riverStrength, h);
+        }
+        if (isSmallIslandColumn(x, z, ocean)) {
+            h = getSmallIslandHeight(x, z, ocean);
+        }
+        return applyCoastProfile(x, z, h, ocean);
+    }
+
+    /**
      * Produces a single continuous coastal slope from the shallow shelf into the island/continent interior.
      *
      * <p>
@@ -447,8 +471,9 @@ public class ChunkManagerRealistic extends WorldChunkManager {
      * offshore into {@code ocean <= SHALLOW_OCEAN_MAX}. Leaving {@code ocean <= SHALLOW_OCEAN_MAX} unclamped while
      * pulling {@code ocean > SHALLOW_OCEAN_MAX} down to a shelf created a thin offshore sandbar ring and an inner
      * underwater moat around every island. Anchoring {@code ocean <= SHALLOW_OCEAN_MAX} to {@link IslandLayer#seaFloor}
-     * and smoothly interpolating from that exact boundary floor up to the full biome height at {@link #COAST_CREST}
-     * keeps the entire seabed-to-beach transition monotonic and seam-free.
+     * (which now descends smoothly from the shoreline shelf across the whole ocean mask) and smoothly interpolating
+     * from that exact boundary floor up to the full biome height at {@link #COAST_CREST} keeps the entire
+     * seabed-to-beach transition monotonic and seam-free without steepening the coastal slope.
      */
     public float applyCoastProfile(int x, int z, float height, float ocean) {
         if (!ConfigRWG.enableIslandWorld || ocean >= COAST_CREST) {

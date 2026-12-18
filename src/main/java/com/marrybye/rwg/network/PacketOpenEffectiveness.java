@@ -20,19 +20,26 @@ public class PacketOpenEffectiveness implements IMessage {
     public boolean recording;
     public long durationMs;
     public MetricsSnapshot snapshot = MetricsSnapshot.empty();
+    public String reportPath = "";
 
     public PacketOpenEffectiveness() {}
 
     public PacketOpenEffectiveness(boolean recording, long durationMs, MetricsSnapshot snapshot) {
+        this(recording, durationMs, snapshot, "");
+    }
+
+    public PacketOpenEffectiveness(boolean recording, long durationMs, MetricsSnapshot snapshot, String reportPath) {
         this.recording = recording;
         this.durationMs = durationMs;
         this.snapshot = snapshot == null ? MetricsSnapshot.empty() : snapshot;
+        this.reportPath = reportPath == null ? "" : reportPath;
     }
 
     @Override
     public void fromBytes(ByteBuf buf) {
         this.recording = buf.readBoolean();
         this.durationMs = buf.readLong();
+        this.reportPath = ByteBufUtils.readUTF8String(buf);
         int dims = buf.readInt();
         List<MetricsSnapshot.DimensionEntry> entries = new ArrayList<MetricsSnapshot.DimensionEntry>(dims);
         for (int i = 0; i < dims; i++) {
@@ -71,6 +78,7 @@ public class PacketOpenEffectiveness implements IMessage {
     public void toBytes(ByteBuf buf) {
         buf.writeBoolean(this.recording);
         buf.writeLong(this.durationMs);
+        ByteBufUtils.writeUTF8String(buf, this.reportPath == null ? "" : this.reportPath);
         int dims = snapshot.dimensions == null ? 0 : snapshot.dimensions.size();
         buf.writeInt(dims);
         for (int i = 0; i < dims; i++) {
@@ -104,7 +112,7 @@ public class PacketOpenEffectiveness implements IMessage {
 
         @Override
         public IMessage onMessage(PacketOpenEffectiveness message, MessageContext ctx) {
-            RWG.proxy.openEffectiveness(message.recording, message.durationMs, message.snapshot);
+            RWG.proxy.openEffectiveness(message.recording, message.durationMs, message.snapshot, message.reportPath);
             return null;
         }
     }

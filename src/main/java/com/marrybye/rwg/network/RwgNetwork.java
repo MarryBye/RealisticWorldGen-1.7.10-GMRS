@@ -5,7 +5,7 @@ import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import rwg.RWG;
 
-/** Network channel for the in-game {@code /rwg_preview} map and teleport tool. */
+/** Network channel for the {@code /rwg_effectiveness} profiler control and snapshot flow. */
 public final class RwgNetwork {
 
     public static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel(RWG.MODID);
@@ -17,8 +17,6 @@ public final class RwgNetwork {
     public static void init() {
         if (initialized) return;
         initialized = true;
-        CHANNEL.registerMessage(PacketOpenPreview.Handler.class, PacketOpenPreview.class, 0, Side.CLIENT);
-        CHANNEL.registerMessage(PacketPreviewTeleport.Handler.class, PacketPreviewTeleport.class, 1, Side.SERVER);
         CHANNEL.registerMessage(PacketOpenEffectiveness.Handler.class, PacketOpenEffectiveness.class, 2, Side.CLIENT);
         CHANNEL.registerMessage(
             PacketRequestEffectiveness.Handler.class,

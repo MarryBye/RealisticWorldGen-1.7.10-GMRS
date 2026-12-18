@@ -33,7 +33,7 @@ public class WorldTypeRealistic extends WorldType {
     @Override
     @SideOnly(Side.CLIENT)
     public void onCustomizeButton(Minecraft instance, GuiCreateWorld guiCreateWorld) {
-        instance.displayGuiScreen(new com.marrybye.rwg.client.GuiRwgPreview(guiCreateWorld));
+        com.marrybye.rwg.client.RwgPreviewLauncher.openCreateWorld(guiCreateWorld);
     }
 
     @Override

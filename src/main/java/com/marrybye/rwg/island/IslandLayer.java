@@ -744,39 +744,32 @@ public final class IslandLayer {
         return (h & 0xFFFFFFL) / (float) 0xFFFFFFL;
     }
 
+    /** Depth of the shallow shelf at the shoreline boundary, in blocks below sea level. */
+    private static final float SHORE_SHELF_DEPTH = 2.5F;
+    /** Fraction of the shelf spent easing into and out of the linear middle section of the seabed profile. */
+    private static final float SHELF_EASE_FRACTION = 0.18F;
+
     /**
-     * Computes realistic multi-scale underwater topography from the ocean mask: broad basins and shelves, oceanic
-     * ridges/seamounts, rolling seabed hills, and fine sandbars. Scales relief smoothly down near coastlines so
-     * beaches meet shallow water naturally while deep oceans keep full clearance for Ocean Monuments (Y=16..42) and
-     * undulating floors for ruins and shipwrecks.
+     * Computes a smooth seabed descent from the shoreline to the deep ocean floor plus multi-scale underwater relief:
+     * broad basins and shelves, oceanic ridges/seamounts, rolling seabed hills, and fine sandbars. The depth transition
+     * is spread across the whole ocean mask between {@link #SHALLOW_OCEAN_MAX} and open ocean instead of dropping at
+     * {@link #DEEP_OCEAN_MAX}, so beaches enter shallow water and the floor deepens gradually for both islands and
+     * continents. Relief amplitude also grows gradually offshore so the coastal slope stays gentle while deep oceans
+     * keep undulating floors for ruins and shipwrecks.
      */
     public static float seaFloor(NoiseGenerator perlin, int x, int z, float ocean) {
         float t = Math.max(0.0F, Math.min(SHALLOW_OCEAN_MAX, ocean));
         float maxDepth = Math.max(1.0F, ConfigRWG.oceanDepth);
 
-        float baseFloor;
-        float reliefScale;
-        float maxCeiling;
-        if (t < DEEP_OCEAN_MAX) {
-            // Deep ocean: basin shape kept well below the monument clearance line.
-            float depthFactor = 1.0F - t * t;
-            baseFloor = ConfigRWG.seaLevel - 6.0F - maxDepth * depthFactor;
-            reliefScale = 0.25F + 0.75F * depthFactor;
-            maxCeiling = ConfigRWG.seaLevel - 10.0F;
-        } else {
-            // Shallow shelf: joins the deep ocean with exact C1 continuity at DEEP_OCEAN_MAX and rises smoothly to
-            // seaLevel - 4.5 at SHALLOW_OCEAN_MAX so reefs, kelp, fish and boats keep natural shallow-water depth.
-            float s = (SHALLOW_OCEAN_MAX - t) / (SHALLOW_OCEAN_MAX - DEEP_OCEAN_MAX);
-            s = s < 0.0F ? 0.0F : (s > 1.0F ? 1.0F : s);
-            float smooth = s * s * (3.0F - 2.0F * s);
-            float boundaryDepthFactor = 1.0F - DEEP_OCEAN_MAX * DEEP_OCEAN_MAX;
-            float boundaryFloor = ConfigRWG.seaLevel - 6.0F - maxDepth * boundaryDepthFactor;
-            float boundaryRelief = 0.25F + 0.75F * boundaryDepthFactor;
-            float shoreFloor = ConfigRWG.seaLevel - 4.5F;
-            baseFloor = shoreFloor + (boundaryFloor - shoreFloor) * smooth;
-            reliefScale = 0.10F + (boundaryRelief - 0.10F) * smooth;
-            maxCeiling = (ConfigRWG.seaLevel - 3.0F) - 7.0F * smooth;
-        }
+        // u = 0 at the shoreline boundary (SHALLOW_OCEAN_MAX), u = 1 in open ocean at ocean == 0.
+        float u = 1.0F - t / SHALLOW_OCEAN_MAX;
+        float progress = shelfProgress(u);
+        float shoreFloor = ConfigRWG.seaLevel - SHORE_SHELF_DEPTH;
+        // Preserve the existing abyssal basin depth while distributing the drop across the entire shelf.
+        float deepFloor = ConfigRWG.seaLevel - 6.0F - maxDepth;
+        float baseFloor = shoreFloor + (deepFloor - shoreFloor) * progress;
+        float reliefScale = 0.10F + 0.90F * progress;
+        float maxCeiling = (ConfigRWG.seaLevel - 1.0F) - 9.0F * progress;
 
         // Multi-scale relief: basins/plateaus + oceanic ridges/seamounts + rolling seabed hills + fine ripples.
         float basins = perlin.noise2(x / 170.0F, z / 170.0F) * 8.5F;
@@ -790,5 +783,25 @@ public final class IslandLayer {
             floor = maxCeiling;
         }
         return Math.max(8.0F, floor);
+    }
+
+    /**
+     * Monotonic C1 shelf profile from 0 to 1 with a nearly linear middle and short eased ends. Compared with a plain
+     * smoothstep it keeps the peak slope about 20% lower, which keeps the underwater coastal slope gentle even when
+     * the mask changes over the minimum configured coast width.
+     */
+    private static float shelfProgress(float u) {
+        float clamped = u < 0.0F ? 0.0F : (u > 1.0F ? 1.0F : u);
+        float ease = SHELF_EASE_FRACTION;
+        float slope = 1.0F / (1.0F - ease);
+        if (clamped < ease) {
+            return 0.5F * slope * clamped * clamped / ease;
+        }
+        float endStart = 1.0F - ease;
+        if (clamped > endStart) {
+            float remaining = 1.0F - clamped;
+            return 1.0F - 0.5F * slope * remaining * remaining / ease;
+        }
+        return 0.5F * slope * ease + slope * (clamped - ease);
     }
 }

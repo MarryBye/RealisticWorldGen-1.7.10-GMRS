@@ -30,7 +30,7 @@ public class RwgEffectivenessCommand extends CommandBase {
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
         if (!(sender instanceof EntityPlayerMP)) {
-            sender.addChatMessage(new ChatComponentTranslation("rwg.preview.player_only"));
+            sender.addChatMessage(new ChatComponentTranslation("rwg.eff.player_only"));
             return;
         }
         EntityPlayerMP player = (EntityPlayerMP) sender;
@@ -38,7 +38,8 @@ public class RwgEffectivenessCommand extends CommandBase {
             new PacketOpenEffectiveness(
                 MetricsRegistry.isRecording(),
                 MetricsRegistry.currentDurationMs(),
-                MetricsRegistry.lastCompletedSnapshot()),
+                MetricsRegistry.lastCompletedSnapshot(),
+                MetricsRegistry.lastReportPath()),
             player);
     }
 }

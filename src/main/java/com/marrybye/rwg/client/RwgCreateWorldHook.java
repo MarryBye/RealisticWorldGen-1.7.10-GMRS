@@ -15,7 +15,7 @@ import rwg.RWG;
 
 /**
  * Hooks {@link GuiCreateWorld} so RWG is always selected as the sole world type (vanilla types hidden and switching
- * locked), the customize button displays "Preview", and seed text stays synced with {@link GuiRwgPreview}.
+ * locked), the customize button displays "Preview", and seed text stays synced with the WCC-hosted preview screen.
  */
 public final class RwgCreateWorldHook {
 

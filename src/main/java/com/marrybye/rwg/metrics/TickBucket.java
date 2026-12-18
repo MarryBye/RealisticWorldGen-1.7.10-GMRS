@@ -13,6 +13,7 @@ public enum TickBucket {
     SPAWN,
     IO,
     NEORISM,
+    WORLD_TICK,
     OTHER;
 
     public static final TickBucket[] VALUES = values();

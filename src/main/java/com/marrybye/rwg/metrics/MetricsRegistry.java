@@ -37,6 +37,7 @@ public final class MetricsRegistry {
     private static volatile long sessionStartMs = 0L;
     private static volatile long sessionDurationMs = 0L;
     private static volatile MetricsSnapshot lastCompleted = MetricsSnapshot.empty();
+    private static volatile String lastReportPath = "";
 
     private long worldTickStart;
     private long worldTickStartGcMs;
@@ -70,10 +71,20 @@ public final class MetricsRegistry {
         return lastCompleted;
     }
 
+    public static String lastReportPath() {
+        return lastReportPath;
+    }
+
+    public static void setLastReportPath(String path) {
+        lastReportPath = path == null ? "" : path;
+    }
+
     public static void startSession() {
         resetAll();
+        INSTANCE.sampler.reset();
         sessionStartMs = System.currentTimeMillis();
         sessionDurationMs = 0L;
+        lastReportPath = "";
         INSTANCE.lastSessionGcCount = 0L;
         INSTANCE.lastSessionGcTimeMs = 0L;
         recording = true;

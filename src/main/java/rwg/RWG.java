@@ -29,7 +29,6 @@ import rwg.commands.RwgBiomeListsCommand;
 import rwg.commands.RwgBugInfoCommand;
 import rwg.commands.RwgEffectivenessCommand;
 import rwg.commands.RwgNoiseCommand;
-import rwg.commands.RwgPreviewCommand;
 import rwg.config.ConfigRWG;
 import rwg.data.VillageMaterials;
 import rwg.support.Support;
@@ -69,6 +68,8 @@ public class RWG {
         // BaseBiomes must initialize the RWG base biome fields before RealisticBiomeBase reads them.
         BaseBiomes.load();
         com.marrybye.rwg.compat.RwgWccCompat.registerStaticDescriptors();
+        com.marrybye.worldclimatecontroller.api.PreviewRegistry
+            .register(new com.marrybye.rwg.compat.RwgPreviewProvider());
         hideVanillaWorldTypes();
         com.marrybye.rwg.metrics.MetricsRegistry.init();
 
@@ -132,7 +133,6 @@ public class RWG {
         manager.registerCommand(new RwgNoiseCommand());
         manager.registerCommand(new RwgBugInfoCommand());
         manager.registerCommand(new RwgBiomeListsCommand());
-        manager.registerCommand(new RwgPreviewCommand());
         manager.registerCommand(new RwgEffectivenessCommand());
     }
 }

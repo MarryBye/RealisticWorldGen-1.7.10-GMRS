@@ -63,6 +63,13 @@ public final class TickSampler implements Runnable {
         this.currentDimension = dimensionId;
     }
 
+    void reset() {
+        currentDimension = Integer.MIN_VALUE;
+        lastServerFrame = "";
+        meshLoad = 0.0D;
+        meshThreads = 0;
+    }
+
     public double meshLoad() {
         return meshLoad;
     }
@@ -210,39 +217,65 @@ public final class TickSampler implements Runnable {
     private static TickBucket classifyServer(StackTraceElement[] stack) {
         int limit = Math.min(stack.length, MAX_FRAMES);
         for (int i = 0; i < limit; i++) {
-            String cls = stack[i].getClassName();
+            StackTraceElement frame = stack[i];
+            String cls = frame.getClassName();
+            String method = frame.getMethodName();
             if (cls.startsWith("com.marrybye.neorism")) {
                 return TickBucket.NEORISM;
             }
-            if (cls.equals("net.minecraft.world.SpawnerAnimals")) {
+            if (cls.equals("net.minecraft.world.SpawnerAnimals") || "findChunksForSpawning".equals(method)
+                || "performWorldGenSpawning".equals(method)) {
                 return TickBucket.SPAWN;
             }
-            if (cls.startsWith("net.minecraft.world.World") && stack[i].getMethodName()
-                .equals("updateEntities")) {
-                return TickBucket.ENTITY;
-            }
-            if (stack[i].getMethodName()
-                .equals("updateLightByType")
-                || stack[i].getMethodName()
-                    .equals("generateSkylightMap")
-                || stack[i].getMethodName()
-                    .equals("relightBlock")
-                || stack[i].getMethodName()
-                    .equals("generateHeightMap")) {
-                return TickBucket.LIGHT;
-            }
-            if (cls.startsWith("net.minecraft.world.chunk.storage")
-                || cls.startsWith("net.minecraftforge.common.chunkio")
-                || cls.startsWith("net.minecraft.world.chunk.storage.RegionFile")
-                || cls.startsWith("java.util.zip")) {
+            if (isChunkIo(cls)) {
                 return TickBucket.IO;
             }
-            if (cls.startsWith("rwg.") || cls.startsWith("com.marrybye.rwg")
-                || cls.startsWith("net.minecraft.world.gen")
-                || cls.startsWith("net.minecraft.world.chunk.ChunkProvider")) {
+            if (isLightMethod(method)) {
+                return TickBucket.LIGHT;
+            }
+            if (isChunkGen(cls)) {
                 return TickBucket.CHUNK_GEN;
+            }
+            if (isEntityTick(cls, method)) {
+                return TickBucket.ENTITY;
+            }
+            if (isWorldOrBlockTick(cls)) {
+                return TickBucket.WORLD_TICK;
             }
         }
         return TickBucket.OTHER;
+    }
+
+    private static boolean isChunkIo(String cls) {
+        return cls.startsWith("net.minecraft.world.chunk.storage")
+            || cls.startsWith("net.minecraftforge.common.chunkio")
+            || cls.contains("RegionFile")
+            || cls.startsWith("java.util.zip");
+    }
+
+    private static boolean isLightMethod(String method) {
+        return "updateLightByType".equals(method) || "generateSkylightMap".equals(method)
+            || "relightBlock".equals(method)
+            || "generateHeightMap".equals(method)
+            || "checkChunkLighting".equals(method)
+            || "computeLightValue".equals(method);
+    }
+
+    private static boolean isChunkGen(String cls) {
+        return cls.startsWith("rwg.") || cls.startsWith("com.marrybye.rwg.")
+            || cls.startsWith("net.minecraft.world.gen")
+            || cls.startsWith("net.minecraft.world.chunk.ChunkProvider");
+    }
+
+    private static boolean isEntityTick(String cls, String method) {
+        return cls.startsWith("net.minecraft.entity.")
+            || (cls.startsWith("net.minecraft.world.World") && "updateEntities".equals(method))
+            || "updateEntityWithOptionalForce".equals(method)
+            || cls.startsWith("net.minecraft.server.management.EntityTracker");
+    }
+
+    private static boolean isWorldOrBlockTick(String cls) {
+        return cls.startsWith("net.minecraft.world.") || cls.startsWith("net.minecraft.block.")
+            || cls.startsWith("net.minecraft.server.management.");
     }
 }

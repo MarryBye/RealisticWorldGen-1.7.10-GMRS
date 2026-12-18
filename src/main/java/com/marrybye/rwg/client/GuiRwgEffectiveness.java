@@ -4,13 +4,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.resources.I18n;
+import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import com.marrybye.mbui.ui.UiBackground;
+import com.marrybye.mbui.ui.UiBreadcrumb;
+import com.marrybye.mbui.ui.UiButton;
+import com.marrybye.mbui.ui.UiComponent;
+import com.marrybye.mbui.ui.UiIcons;
+import com.marrybye.mbui.ui.UiMetricRow;
+import com.marrybye.mbui.ui.UiPanel;
+import com.marrybye.mbui.ui.UiScrollList;
+import com.marrybye.mbui.ui.UiText;
+import com.marrybye.mbui.ui.UiTheme;
 import com.marrybye.rwg.metrics.GenPhase;
 import com.marrybye.rwg.metrics.MetricsRegistry;
 import com.marrybye.rwg.metrics.MetricsSnapshot;
@@ -19,56 +28,67 @@ import com.marrybye.rwg.network.PacketRequestEffectiveness;
 import com.marrybye.rwg.network.RwgNetwork;
 
 /**
- * Per-dimension performance screen opened by {@code /rwg_effectiveness}.
- *
- * <p>
- * Uses the same dark panel styling as {@link GuiRwgPreview}. Profiling runs strictly between clicking Start and Stop so
- * there is zero background cost during normal play. Long fields wrap across multiple lines inside a scrollable
- * viewport.
+ * Per-dimension performance screen opened by {@code /rwg_effectiveness}, composed from MBUI components. Profiling
+ * runs strictly between Start and Stop; Stop saves a text report in the game/server logs directory and Save report
+ * writes the last completed snapshot again.
  */
 public class GuiRwgEffectiveness extends GuiScreen {
 
-    private static final int BTN_START_STOP = 1;
-    private static final int BTN_PREV = 2;
-    private static final int BTN_NEXT = 3;
-    private static final int BTN_CLOSE = 4;
+    private static final String[] PHASE_KEYS = { "rwg.eff.phase.noise", "rwg.eff.phase.terrain",
+        "rwg.eff.phase.surface", "rwg.eff.phase.caves", "rwg.eff.phase.structures", "rwg.eff.phase.skylight",
+        "rwg.eff.phase.populate", "rwg.eff.phase.total" };
 
-    private static final int COLOR_BG_PANEL = 0xCC101010;
-    private static final int COLOR_BORDER = 0xFF555555;
-    private static final int COLOR_DIVIDER = 0xFF3A3A3A;
-    private static final int COLOR_BAR_BG = 0xFF282828;
-    private static final int COLOR_BAR_FILL = 0xFF55CC88;
-    private static final int COLOR_BAR_WARN = 0xFFE0A030;
-    private static final int COLOR_BAR_CRIT = 0xFFE05555;
-    private static final int COLOR_TITLE = 0xFFFFFFFF;
-    private static final int COLOR_ACCENT = 0xFF70D0FF;
-    private static final int COLOR_LABEL = 0xFFB8B8B8;
-    private static final int COLOR_VALUE = 0xFFF0F0F0;
-    private static final int COLOR_MUTED = 0xFF909090;
+    private static final String[] BUCKET_KEYS = { "rwg.eff.bucket.chunkgen", "rwg.eff.bucket.light",
+        "rwg.eff.bucket.entity", "rwg.eff.bucket.spawn", "rwg.eff.bucket.io", "rwg.eff.bucket.neorism",
+        "rwg.eff.bucket.worldtick", "rwg.eff.bucket.other" };
 
     private boolean recording;
     private long durationMs;
     private long clientRecordingBaseMs;
     private MetricsSnapshot snapshot;
+    private String reportPath = "";
     private int dimensionIndex;
-    private int scrollOffset;
-    private int maxScroll;
+    private boolean compactLayout;
+    private boolean showingData;
+    private long lastRowsRefreshMs;
 
     private long lastFrameNanos;
     private double frameMs;
 
-    private GuiButton startStopButton;
-    private GuiButton prevButton;
-    private GuiButton nextButton;
+    private final UiBackground background = new UiBackground();
+    private final UiBreadcrumb breadcrumb = new UiBreadcrumb();
+    private final UiPanel leftPanel = new UiPanel();
+    private final UiPanel statsPanel = new UiPanel();
+    private final UiPanel buildPanel = new UiPanel();
+    private final UiPanel helpPanel = new UiPanel();
+    private final UiScrollList statsList = new UiScrollList().setRowHeight(18);
+    private final UiScrollList buildList = new UiScrollList().setRowHeight(18);
+    private final UiText statusText = new UiText("").setShadow(true);
+    private final UiText dimLabel = new UiText("").setShadow(true)
+        .setColor(UiTheme.TEXT_MUTED);
+    private final UiText pageText = new UiText("").setShadow(true)
+        .setColor(UiTheme.TEXT_MUTED)
+        .setCentered(true);
+    private final UiText hintText = new UiText("").setShadow(true)
+        .setColor(UiTheme.TEXT_MUTED);
+    private final UiText helpText = new UiText("").setShadow(true)
+        .setColor(UiTheme.TEXT)
+        .setCentered(true);
+    private final UiButton prevButton = new UiButton("").setIcon(UiIcons.ARROW_LEFT);
+    private final UiButton nextButton = new UiButton("").setIcon(UiIcons.ARROW_RIGHT);
+    private final UiButton startStopButton = new UiButton("");
+    private final UiButton saveButton = new UiButton("").setIcon(UiIcons.SAVE);
+    private final UiButton closeButton = new UiButton("").setIcon(UiIcons.CROSS);
 
-    public GuiRwgEffectiveness(boolean recording, long durationMs, MetricsSnapshot snapshot) {
+    public GuiRwgEffectiveness(boolean recording, long durationMs, MetricsSnapshot snapshot, String reportPath) {
         this.recording = recording;
         this.durationMs = durationMs;
         this.clientRecordingBaseMs = System.currentTimeMillis() - durationMs;
         this.snapshot = snapshot == null ? MetricsSnapshot.empty() : snapshot;
+        this.reportPath = reportPath == null ? "" : reportPath;
     }
 
-    public void updateState(boolean recording, long durationMs, MetricsSnapshot updated) {
+    public void updateState(boolean recording, long durationMs, MetricsSnapshot updated, String updatedReportPath) {
         this.recording = recording;
         this.durationMs = durationMs;
         this.clientRecordingBaseMs = System.currentTimeMillis() - durationMs;
@@ -76,101 +96,188 @@ public class GuiRwgEffectiveness extends GuiScreen {
             this.snapshot = updated;
             clampIndex();
         }
-        this.scrollOffset = 0;
-        refreshButtons();
+        if (updatedReportPath != null) {
+            this.reportPath = updatedReportPath;
+        }
+        if (width > 0) {
+            refreshContent(false);
+        }
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public void initGui() {
-        this.buttonList.clear();
-        int center = this.width / 2;
-        int btnY = this.height - 26;
-        startStopButton = new GuiButton(BTN_START_STOP, center - 150, btnY, 96, 20, "");
-        prevButton = new GuiButton(BTN_PREV, center - 48, btnY, 22, 20, "<");
-        nextButton = new GuiButton(BTN_NEXT, center - 22, btnY, 22, 20, ">");
-        GuiButton closeBtn = new GuiButton(BTN_CLOSE, center + 10, btnY, 140, 20, I18n.format("rwg.eff.close"));
-        this.buttonList.add(startStopButton);
-        this.buttonList.add(prevButton);
-        this.buttonList.add(nextButton);
-        this.buttonList.add(closeBtn);
-        refreshButtons();
+        Keyboard.enableRepeatEvents(true);
+        int margin = UiTheme.MARGIN;
+        int top = 28;
+        int bottom = UiTheme.MARGIN;
+        int mapGap = 8;
+
+        int maxLeft = Math.max(130, width - margin * 2 - mapGap - 220);
+        int leftWidth = Math.min(Math.min(200, maxLeft), Math.max(150, width / 4));
+        int rightX = margin + leftWidth + mapGap;
+        int rightWidth = Math.max(100, width - margin - rightX);
+        int panelHeight = Math.max(80, height - top - bottom);
+
+        background.x = 0;
+        background.y = 0;
+        background.width = width;
+        background.height = height;
+
+        leftPanel.x = margin;
+        leftPanel.y = top;
+        leftPanel.width = leftWidth;
+        leftPanel.height = panelHeight;
+        leftPanel.setClip(true);
+        leftPanel.setPadding(UiTheme.PANEL_PADDING);
+        leftPanel.clearChildren();
+
+        int cx = leftPanel.contentX();
+        int cy = leftPanel.contentY();
+        int cw = leftPanel.contentWidth();
+
+        statusText.x = cx;
+        statusText.y = cy;
+        statusText.width = cw;
+        statusText.setWrapWidth(cw);
+        statusText.height = 12;
+        cy += 22;
+
+        dimLabel.x = cx;
+        dimLabel.y = cy;
+        dimLabel.width = cw;
+        dimLabel.height = 10;
+        cy += 12;
+
+        prevButton.x = cx;
+        prevButton.y = cy;
+        prevButton.width = 20;
+        prevButton.height = UiTheme.BUTTON_HEIGHT;
+        prevButton.setOnPress(() -> changeDimension(-1));
+        nextButton.x = cx + cw - 20;
+        nextButton.y = cy;
+        nextButton.width = 20;
+        nextButton.height = UiTheme.BUTTON_HEIGHT;
+        nextButton.setOnPress(() -> changeDimension(1));
+        pageText.x = cx + 22;
+        pageText.y = cy + 6;
+        pageText.width = Math.max(0, cw - 44);
+        pageText.height = 10;
+        cy += 24;
+
+        startStopButton.x = cx;
+        startStopButton.y = cy;
+        startStopButton.width = cw;
+        startStopButton.height = UiTheme.BUTTON_HEIGHT;
+        startStopButton.setOnPress(() -> {
+            byte action = recording ? PacketRequestEffectiveness.ACTION_STOP : PacketRequestEffectiveness.ACTION_START;
+            RwgNetwork.CHANNEL.sendToServer(new PacketRequestEffectiveness(action));
+        });
+        cy += 24;
+
+        saveButton.x = cx;
+        saveButton.y = cy;
+        saveButton.width = cw;
+        saveButton.height = UiTheme.BUTTON_HEIGHT;
+        saveButton.setOnPress(() -> {
+            if (!recording && snapshot != null && !snapshot.dimensions.isEmpty()) {
+                RwgNetwork.CHANNEL.sendToServer(new PacketRequestEffectiveness(PacketRequestEffectiveness.ACTION_SAVE));
+            }
+        });
+        cy += 24;
+
+        closeButton.x = cx;
+        closeButton.y = cy;
+        closeButton.width = cw;
+        closeButton.height = UiTheme.BUTTON_HEIGHT;
+        closeButton.setOnPress(() -> mc.displayGuiScreen(null));
+        cy += 24;
+
+        hintText.x = cx;
+        hintText.y = cy;
+        hintText.width = cw;
+        hintText.setWrapWidth(cw);
+        hintText.height = 10;
+        hintText.visible = cy < leftPanel.y + leftPanel.height - 10;
+
+        leftPanel.add(statusText);
+        leftPanel.add(dimLabel);
+        leftPanel.add(prevButton);
+        leftPanel.add(nextButton);
+        leftPanel.add(pageText);
+        leftPanel.add(startStopButton);
+        leftPanel.add(saveButton);
+        leftPanel.add(closeButton);
+        leftPanel.add(hintText);
+
+        breadcrumb.x = margin;
+        breadcrumb.y = 8;
+        breadcrumb.width = Math.max(1, width - margin * 2);
+        breadcrumb.height = 12;
+
+        compactLayout = rightWidth < 460;
+        statsPanel.setPadding(UiTheme.PANEL_PADDING);
+        buildPanel.setPadding(UiTheme.PANEL_PADDING);
+        helpPanel.setPadding(UiTheme.PANEL_PADDING);
+        statsPanel.clearChildren();
+        buildPanel.clearChildren();
+        helpPanel.clearChildren();
+
+        if (compactLayout) {
+            statsPanel.x = rightX;
+            statsPanel.y = top;
+            statsPanel.width = rightWidth;
+            statsPanel.height = panelHeight;
+            statsList.x = statsPanel.contentX();
+            statsList.y = statsPanel.contentY();
+            statsList.width = statsPanel.contentWidth();
+            statsList.height = statsPanel.contentHeight();
+            statsPanel.add(statsList);
+            buildPanel.visible = false;
+        } else {
+            int columnWidth = Math.max(80, (rightWidth - mapGap) / 2);
+            statsPanel.x = rightX;
+            statsPanel.y = top;
+            statsPanel.width = columnWidth;
+            statsPanel.height = panelHeight;
+            statsList.x = statsPanel.contentX();
+            statsList.y = statsPanel.contentY();
+            statsList.width = statsPanel.contentWidth();
+            statsList.height = statsPanel.contentHeight();
+            statsPanel.add(statsList);
+
+            buildPanel.x = rightX + columnWidth + mapGap;
+            buildPanel.y = top;
+            buildPanel.width = Math.max(80, rightWidth - columnWidth - mapGap);
+            buildPanel.height = panelHeight;
+            buildList.x = buildPanel.contentX();
+            buildList.y = buildPanel.contentY();
+            buildList.width = buildPanel.contentWidth();
+            buildList.height = buildPanel.contentHeight();
+            buildPanel.add(buildList);
+        }
+
+        helpPanel.x = rightX;
+        helpPanel.y = top;
+        helpPanel.width = rightWidth;
+        helpPanel.height = panelHeight;
+        helpPanel.add(helpText);
+
+        refreshContent(true);
     }
 
-    private void refreshButtons() {
-        if (startStopButton != null) {
-            startStopButton.displayString = I18n.format(recording ? "rwg.eff.stop" : "rwg.eff.start");
-        }
-        boolean hasDims = !recording && snapshot != null && snapshot.dimensions.size() > 1;
-        if (prevButton != null) {
-            prevButton.enabled = hasDims;
-        }
-        if (nextButton != null) {
-            nextButton.enabled = hasDims;
-        }
-    }
-
-    @Override
-    protected void actionPerformed(GuiButton button) {
-        if (!button.enabled) {
+    private void changeDimension(int delta) {
+        if (recording || snapshot == null || snapshot.dimensions.isEmpty()) {
             return;
         }
-        switch (button.id) {
-            case BTN_START_STOP:
-                byte action = recording ? PacketRequestEffectiveness.ACTION_STOP
-                    : PacketRequestEffectiveness.ACTION_START;
-                RwgNetwork.CHANNEL.sendToServer(new PacketRequestEffectiveness(action));
-                break;
-            case BTN_PREV:
-                dimensionIndex--;
-                clampIndex();
-                scrollOffset = 0;
-                break;
-            case BTN_NEXT:
-                dimensionIndex++;
-                clampIndex();
-                scrollOffset = 0;
-                break;
-            case BTN_CLOSE:
-                mc.displayGuiScreen(null);
-                break;
-            default:
-                break;
-        }
-    }
-
-    @Override
-    protected void keyTyped(char typedChar, int keyCode) {
-        if (keyCode == Keyboard.KEY_LEFT && !recording) {
-            dimensionIndex--;
-            clampIndex();
-            scrollOffset = 0;
-        } else if (keyCode == Keyboard.KEY_RIGHT && !recording) {
-            dimensionIndex++;
-            clampIndex();
-            scrollOffset = 0;
-        } else if (keyCode == Keyboard.KEY_UP) {
-            scrollOffset = Math.max(0, scrollOffset - 18);
-        } else if (keyCode == Keyboard.KEY_DOWN) {
-            scrollOffset = Math.min(maxScroll, scrollOffset + 18);
-        } else {
-            super.keyTyped(typedChar, keyCode);
-        }
-    }
-
-    @Override
-    public void handleMouseInput() {
-        super.handleMouseInput();
-        int wheel = Mouse.getEventDWheel();
-        if (wheel != 0 && maxScroll > 0) {
-            scrollOffset += (wheel > 0 ? -24 : 24);
-            if (scrollOffset < 0) scrollOffset = 0;
-            if (scrollOffset > maxScroll) scrollOffset = maxScroll;
-        }
+        dimensionIndex += delta;
+        clampIndex();
+        statsList.setScroll(0);
+        buildList.setScroll(0);
+        refreshContent(false);
     }
 
     private void clampIndex() {
-        int size = snapshot.dimensions.size();
+        int size = snapshot == null ? 0 : snapshot.dimensions.size();
         if (size <= 0) {
             dimensionIndex = 0;
             return;
@@ -180,6 +287,258 @@ public class GuiRwgEffectiveness extends GuiScreen {
         } else if (dimensionIndex >= size) {
             dimensionIndex = 0;
         }
+    }
+
+    private void refreshContent(boolean resetScroll) {
+        showingData = !recording && snapshot != null && !snapshot.dimensions.isEmpty();
+        clampIndex();
+        if (showingData) {
+            if (resetScroll) {
+                statsList.setScroll(0);
+                buildList.setScroll(0);
+            }
+            refreshRows();
+            statsPanel.visible = true;
+            buildPanel.visible = !compactLayout;
+            helpPanel.visible = false;
+        } else {
+            statsPanel.visible = false;
+            buildPanel.visible = false;
+            helpPanel.visible = true;
+            statsList.setChildren(new ArrayList<UiComponent>());
+            buildList.setChildren(new ArrayList<UiComponent>());
+            helpText.setText(translate(recording ? "rwg.eff.recording.help" : "rwg.eff.idle.help"));
+            int width = Math.max(40, helpPanel.contentWidth() - 16);
+            helpText.width = width;
+            helpText.x = helpPanel.contentX() + 8;
+            helpText.setWrapWidth(width);
+            helpText.height = Math.max(10, helpText.wrappedHeight());
+            helpText.y = helpPanel.y + Math.max(8, (helpPanel.height - helpText.height) / 2);
+        }
+        refreshButtons();
+        updateStatusText();
+        updateBreadcrumb();
+    }
+
+    private void refreshButtons() {
+        startStopButton.setLabel(translate(recording ? "rwg.eff.stop" : "rwg.eff.start"));
+        startStopButton.setIcon(recording ? UiIcons.CROSS : UiIcons.ARROW_RIGHT);
+        saveButton.setLabel(translate("rwg.eff.save"));
+        closeButton.setLabel(translate("rwg.eff.close"));
+        boolean hasData = snapshot != null && !snapshot.dimensions.isEmpty();
+        boolean canPage = !recording && hasData && snapshot.dimensions.size() > 1;
+        prevButton.enabled = canPage;
+        nextButton.enabled = canPage;
+        saveButton.enabled = !recording && hasData;
+        if (showingData) {
+            MetricsSnapshot.DimensionEntry entry = snapshot.dimensions.get(dimensionIndex);
+            dimLabel.setText(translate("rwg.eff.dim", entry.name, Integer.valueOf(entry.dimensionId)));
+            pageText.setText((dimensionIndex + 1) + "/" + snapshot.dimensions.size());
+        } else {
+            dimLabel.setText("");
+            pageText.setText("");
+        }
+    }
+
+    private void updateStatusText() {
+        long displayMs = recording ? Math.max(0L, System.currentTimeMillis() - clientRecordingBaseMs) : durationMs;
+        String status;
+        int color;
+        if (recording) {
+            status = translate("rwg.eff.status.recording", format1(displayMs / 1000.0D));
+            color = UiTheme.TEXT_ON;
+        } else if (snapshot != null && !snapshot.dimensions.isEmpty()) {
+            status = translate("rwg.eff.status.done", format1(displayMs / 1000.0D));
+            color = UiTheme.TEXT_SELECTED;
+        } else {
+            status = translate("rwg.eff.status.idle");
+            color = UiTheme.TEXT_MUTED;
+        }
+        statusText.setColor(color);
+        statusText.setText(status);
+        statusText.height = Math.max(10, statusText.wrappedHeight());
+        StringBuilder hint = new StringBuilder();
+        if (reportPath != null && !reportPath.isEmpty()) {
+            hint.append(translate("rwg.eff.report.path", reportPath))
+                .append("\n\n");
+        }
+        hint.append(translate("rwg.eff.hint"));
+        hintText.setText(hint.toString());
+        hintText.height = Math.max(10, hintText.wrappedHeight());
+    }
+
+    private void updateBreadcrumb() {
+        List<UiBreadcrumb.Segment> segments = new ArrayList<UiBreadcrumb.Segment>();
+        segments.add(new UiBreadcrumb.Segment(translate("rwg.eff.title"), null));
+        if (showingData) {
+            MetricsSnapshot.DimensionEntry entry = snapshot.dimensions.get(dimensionIndex);
+            segments.add(
+                new UiBreadcrumb.Segment(
+                    translate("rwg.eff.dim", entry.name, Integer.valueOf(entry.dimensionId)),
+                    null));
+        }
+        breadcrumb.setSegments(segments);
+    }
+
+    private void refreshRows() {
+        if (!showingData) {
+            return;
+        }
+        clampIndex();
+        MetricsSnapshot.DimensionEntry entry = snapshot.dimensions.get(dimensionIndex);
+        List<UiComponent> serverRows = buildServerRows(entry);
+        List<UiComponent> generationRows = buildGenerationRows(entry);
+        if (compactLayout) {
+            List<UiComponent> all = new ArrayList<UiComponent>(serverRows);
+            all.addAll(generationRows);
+            statsList.setChildren(all);
+            buildList.setChildren(new ArrayList<UiComponent>());
+        } else {
+            statsList.setChildren(serverRows);
+            buildList.setChildren(generationRows);
+        }
+        lastRowsRefreshMs = System.currentTimeMillis();
+    }
+
+    private List<UiComponent> buildServerRows(MetricsSnapshot.DimensionEntry entry) {
+        List<UiComponent> rows = new ArrayList<UiComponent>();
+        addSection(rows, translate("rwg.eff.server"));
+        addMetric(rows, translate("rwg.eff.duration"), format1(durationMs / 1000.0D) + " s", 0.0D, false, false);
+        addMetric(rows, translate("rwg.eff.ticks"), Long.toString(entry.ticks), 0.0D, false, false);
+        addMetric(rows, translate("rwg.eff.tps"), format1(entry.tps), entry.tps / 20.0D, false, false);
+        addMetric(
+            rows,
+            translate("rwg.eff.tick.avg"),
+            format1(entry.tickAvgMs) + " ms",
+            Math.min(1.0D, entry.tickAvgMs / 50.0D),
+            true,
+            true);
+        addMetric(
+            rows,
+            translate("rwg.eff.tick.max"),
+            format1(entry.tickMaxMs) + " ms",
+            Math.min(1.0D, entry.tickMaxMs / 100.0D),
+            true,
+            true);
+        addMetric(
+            rows,
+            translate("rwg.eff.entities"),
+            entry.entities + "/" + entry.mobs + "/" + entry.items + "/" + entry.experience,
+            0.0D,
+            false,
+            false);
+        addMetric(
+            rows,
+            translate("rwg.eff.entity.types"),
+            entry.entitySummary == null || entry.entitySummary.isEmpty() ? translate("rwg.eff.no.data")
+                : entry.entitySummary,
+            0.0D,
+            false,
+            false);
+        addMetric(
+            rows,
+            translate("rwg.eff.spawns"),
+            format1(entry.spawnsPerMinute),
+            Math.min(1.0D, entry.spawnsPerMinute / 200.0D),
+            true,
+            true);
+        addMetric(
+            rows,
+            translate("rwg.eff.chunks"),
+            format1(entry.chunksPerMinute),
+            Math.min(1.0D, entry.chunksPerMinute / 120.0D),
+            true,
+            true);
+
+        addSection(rows, translate("rwg.eff.client"));
+        double fps = frameMs <= 0.01D ? 0.0D : 1000.0D / frameMs;
+        addMetric(rows, translate("rwg.eff.fps"), format1(fps), Math.min(1.0D, fps / 120.0D), false, false);
+        addMetric(
+            rows,
+            translate("rwg.eff.frame"),
+            format1(frameMs) + " ms",
+            Math.min(1.0D, frameMs / 50.0D),
+            true,
+            true);
+        double meshLoad = MetricsRegistry.meshLoad() * 100.0D;
+        int meshThreads = MetricsRegistry.meshThreads();
+        addMetric(
+            rows,
+            translate("rwg.eff.mesh"),
+            format1(meshLoad) + "% (" + meshThreads + ")",
+            meshLoad / 100.0D,
+            true,
+            true);
+        Runtime runtime = Runtime.getRuntime();
+        long usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L);
+        long maxMb = Math.max(1L, runtime.maxMemory() / (1024L * 1024L));
+        addMetric(
+            rows,
+            translate("rwg.eff.heap"),
+            usedMb + "/" + maxMb + " MB",
+            (double) usedMb / (double) maxMb,
+            true,
+            true);
+        long gcCount = MetricsRegistry.gcCountSinceReset();
+        long gcMs = MetricsRegistry.gcTimeMsSinceReset();
+        addMetric(
+            rows,
+            translate("rwg.eff.gc"),
+            gcCount + " (" + gcMs + " ms)",
+            Math.min(1.0D, gcMs / 2000.0D),
+            true,
+            true);
+        addMetric(
+            rows,
+            translate("rwg.eff.spike"),
+            entry.lastSpike == null || entry.lastSpike.isEmpty() ? translate("rwg.eff.no.data") : entry.lastSpike,
+            0.0D,
+            false,
+            false);
+        return rows;
+    }
+
+    private List<UiComponent> buildGenerationRows(MetricsSnapshot.DimensionEntry entry) {
+        List<UiComponent> rows = new ArrayList<UiComponent>();
+        addSection(rows, translate("rwg.eff.generation"));
+        GenPhase[] phases = GenPhase.VALUES;
+        for (int i = 0; i < phases.length; i++) {
+            GenPhase phase = phases[i];
+            String key = i < PHASE_KEYS.length ? PHASE_KEYS[i] : "rwg.eff.no.data";
+            double value = entry.phaseAvgMs[phase.ordinal()];
+            long count = entry.phaseCount[phase.ordinal()];
+            String text = count == 0L ? translate("rwg.eff.no.data") : format1(value) + " ms (" + count + ")";
+            double fraction = phase == GenPhase.TOTAL ? Math.min(1.0D, value / 50.0D) : Math.min(1.0D, value / 20.0D);
+            addMetric(rows, translate(key), text, count == 0L ? 0.0D : fraction, true, true);
+        }
+        addSection(rows, translate("rwg.eff.profile"));
+        TickBucket[] buckets = TickBucket.VALUES;
+        for (int i = 0; i < buckets.length; i++) {
+            TickBucket bucket = buckets[i];
+            String key = i < BUCKET_KEYS.length ? BUCKET_KEYS[i] : "rwg.eff.no.data";
+            long samples = entry.bucketSamples[bucket.ordinal()];
+            double share = entry.bucketTotal <= 0L ? 0.0D : (double) samples / (double) entry.bucketTotal;
+            String text = entry.bucketTotal <= 0L ? translate("rwg.eff.no.data") : format1(share * 100.0D) + "%";
+            addMetric(rows, translate(key), text, share, true, true);
+        }
+        return rows;
+    }
+
+    private static void addSection(List<UiComponent> rows, String title) {
+        UiText text = new UiText(title).setShadow(true)
+            .setColor(UiTheme.TEXT_SELECTED);
+        text.height = 18;
+        rows.add(text);
+    }
+
+    private static void addMetric(List<UiComponent> rows, String label, String value, double fraction,
+        boolean highIsBad, boolean showBar) {
+        UiMetricRow row = new UiMetricRow(label).setValue(value)
+            .setFraction(fraction)
+            .setHighIsBad(highIsBad)
+            .setShowBar(showBar);
+        row.height = 18;
+        rows.add(row);
     }
 
     @Override
@@ -193,250 +552,89 @@ public class GuiRwgEffectiveness extends GuiScreen {
         }
         lastFrameNanos = now;
 
-        drawDefaultBackground();
-
-        int panelW = Math.min(540, this.width - 20);
-        int panelH = Math.max(120, this.height - 46);
-        int left = (this.width - panelW) / 2;
-        int top = 10;
-
-        // Outer frame matching GuiRwgPreview style.
-        drawRect(left, top, left + panelW, top + panelH, COLOR_BG_PANEL);
-        drawBorder(left, top, panelW, panelH, COLOR_BORDER);
-
-        // Header bar.
-        String title = I18n.format("rwg.eff.title");
-        fontRendererObj.drawStringWithShadow(title, left + 10, top + 8, COLOR_TITLE);
-
-        long displayMs = recording ? Math.max(0L, System.currentTimeMillis() - clientRecordingBaseMs) : durationMs;
-        String statusText;
-        int statusColor;
-        if (recording) {
-            statusText = I18n.format("rwg.eff.status.recording", format1(displayMs / 1000.0D));
-            statusColor = COLOR_BAR_FILL;
-        } else if (!snapshot.dimensions.isEmpty()) {
-            statusText = I18n.format("rwg.eff.status.done", format1(displayMs / 1000.0D));
-            statusColor = COLOR_ACCENT;
-        } else {
-            statusText = I18n.format("rwg.eff.status.idle");
-            statusColor = COLOR_MUTED;
+        if (showingData && System.currentTimeMillis() - lastRowsRefreshMs >= 250L) {
+            refreshRows();
         }
-        int statusW = fontRendererObj.getStringWidth(statusText);
-        fontRendererObj.drawStringWithShadow(statusText, left + panelW - statusW - 10, top + 8, statusColor);
+        updateStatusText();
 
-        drawRect(left + 6, top + 21, left + panelW - 6, top + 22, COLOR_DIVIDER);
-
-        int contentTop = top + 26;
-        int contentBottom = top + panelH - 8;
-        int contentH = Math.max(40, contentBottom - contentTop);
-
-        if (recording) {
-            drawCenteredLines(
-                left + 14,
-                contentTop + 20,
-                panelW - 28,
-                I18n.format("rwg.eff.recording.help"),
-                COLOR_VALUE);
-            maxScroll = 0;
-            scrollOffset = 0;
-        } else if (snapshot.dimensions.isEmpty()) {
-            drawCenteredLines(left + 14, contentTop + 20, panelW - 28, I18n.format("rwg.eff.idle.help"), COLOR_LABEL);
-            maxScroll = 0;
-            scrollOffset = 0;
+        background.render(mouseX, mouseY);
+        breadcrumb.render(mouseX, mouseY);
+        leftPanel.render(mouseX, mouseY);
+        if (showingData) {
+            statsPanel.render(mouseX, mouseY);
+            if (!compactLayout) {
+                buildPanel.render(mouseX, mouseY);
+            }
         } else {
-            clampIndex();
-            MetricsSnapshot.DimensionEntry entry = snapshot.dimensions.get(dimensionIndex);
+            helpPanel.render(mouseX, mouseY);
+        }
+    }
 
-            String dimTitle = I18n.format("rwg.eff.dim", entry.name, Integer.valueOf(entry.dimensionId));
-            fontRendererObj.drawStringWithShadow(dimTitle, left + 10, contentTop, COLOR_ACCENT);
-            String pageStr = (dimensionIndex + 1) + "/" + snapshot.dimensions.size();
-            fontRendererObj.drawString(
-                pageStr,
-                left + panelW - fontRendererObj.getStringWidth(pageStr) - 10,
-                contentTop,
-                COLOR_MUTED);
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (leftPanel.mouseClicked(mouseX, mouseY, button)) {
+            return;
+        }
+        if (showingData) {
+            if (statsPanel.mouseClicked(mouseX, mouseY, button)) {
+                return;
+            }
+            if (!compactLayout && buildPanel.mouseClicked(mouseX, mouseY, button)) {
+                return;
+            }
+        } else if (helpPanel.mouseClicked(mouseX, mouseY, button)) {
+            return;
+        }
+        super.mouseClicked(mouseX, mouseY, button);
+    }
 
-            int bodyTop = contentTop + 14;
-            int bodyH = Math.max(20, contentBottom - bodyTop);
-            int innerW = panelW - 24;
-            int colGap = 14;
-            int colW = (innerW - colGap) / 2;
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int button) {
+        leftPanel.mouseReleased(mouseX, mouseY, button);
+        statsPanel.mouseReleased(mouseX, mouseY, button);
+        buildPanel.mouseReleased(mouseX, mouseY, button);
+        helpPanel.mouseReleased(mouseX, mouseY, button);
+        super.mouseMovedOrUp(mouseX, mouseY, button);
+    }
 
-            List<RenderLine> leftCol = buildServerColumn(entry, colW);
-            List<RenderLine> rightCol = buildGenerationColumn(entry, colW);
-            int totalH = Math.max(measureHeight(leftCol), measureHeight(rightCol));
-            maxScroll = Math.max(0, totalH - bodyH);
-            if (scrollOffset > maxScroll) scrollOffset = maxScroll;
+    @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel == 0 || !showingData) {
+            return;
+        }
+        int mouseX = Mouse.getEventX() * width / mc.displayWidth;
+        int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+        if (statsList.contains(mouseX, mouseY)) {
+            statsList.mouseScrolled(wheel > 0 ? 1 : -1);
+        } else if (!compactLayout && buildList.contains(mouseX, mouseY)) {
+            buildList.mouseScrolled(wheel > 0 ? 1 : -1);
+        }
+    }
 
-            drawColumn(leftCol, left + 10, bodyTop, bodyTop, contentBottom, colW, scrollOffset);
-            drawColumn(rightCol, left + 10 + colW + colGap, bodyTop, bodyTop, contentBottom, colW, scrollOffset);
-
-            if (maxScroll > 0) {
-                int barX = left + panelW - 7;
-                int thumbH = Math.max(16, bodyH * bodyH / Math.max(1, totalH));
-                int thumbY = bodyTop + (bodyH - thumbH) * scrollOffset / maxScroll;
-                drawRect(barX, bodyTop, barX + 3, contentBottom, COLOR_BAR_BG);
-                drawRect(barX, thumbY, barX + 3, thumbY + thumbH, COLOR_BORDER);
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) {
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            mc.displayGuiScreen(null);
+            return;
+        }
+        if (!recording) {
+            if (keyCode == Keyboard.KEY_LEFT) {
+                changeDimension(-1);
+                return;
+            }
+            if (keyCode == Keyboard.KEY_RIGHT) {
+                changeDimension(1);
+                return;
             }
         }
-
-        super.drawScreen(mouseX, mouseY, partialTicks);
+        super.keyTyped(typedChar, keyCode);
     }
 
-    private void drawBorder(int x, int y, int w, int h, int color) {
-        drawRect(x, y, x + w, y + 1, color);
-        drawRect(x, y + h - 1, x + w, y + h, color);
-        drawRect(x, y, x + 1, y + h, color);
-        drawRect(x + w - 1, y, x + w, y + h, color);
-    }
-
-    @SuppressWarnings("unchecked")
-    private void drawCenteredLines(int x, int y, int width, String text, int color) {
-        List<String> lines = fontRendererObj.listFormattedStringToWidth(text, width);
-        int curY = y;
-        for (String line : lines) {
-            fontRendererObj.drawStringWithShadow(line, x, curY, color);
-            curY += 11;
-        }
-    }
-
-    private List<RenderLine> buildServerColumn(MetricsSnapshot.DimensionEntry entry, int colW) {
-        List<RenderLine> lines = new ArrayList<RenderLine>();
-        lines.add(RenderLine.section(I18n.format("rwg.eff.server")));
-        lines
-            .add(RenderLine.metric(I18n.format("rwg.eff.duration"), format1(durationMs / 1000.0D) + " s", 0.0D, false));
-        lines.add(RenderLine.metric(I18n.format("rwg.eff.ticks"), Long.toString(entry.ticks), 0.0D, false));
-        lines.add(RenderLine.metric(I18n.format("rwg.eff.tps"), format1(entry.tps), entry.tps / 20.0D, false));
-        lines.add(
-            RenderLine.metric(
-                I18n.format("rwg.eff.tick.avg"),
-                format1(entry.tickAvgMs) + " ms",
-                Math.min(1.0D, entry.tickAvgMs / 50.0D),
-                true));
-        lines.add(
-            RenderLine.metric(
-                I18n.format("rwg.eff.tick.max"),
-                format1(entry.tickMaxMs) + " ms",
-                Math.min(1.0D, entry.tickMaxMs / 100.0D),
-                true));
-        lines.add(
-            RenderLine.multiline(
-                I18n.format("rwg.eff.entities"),
-                entry.entities + " / " + entry.mobs + " / " + entry.items + " / " + entry.experience,
-                colW,
-                fontRendererObj));
-        lines.add(
-            RenderLine.multiline(
-                I18n.format("rwg.eff.entity.types"),
-                entry.entitySummary == null || entry.entitySummary.isEmpty() ? I18n.format("rwg.eff.no.data")
-                    : entry.entitySummary,
-                colW,
-                fontRendererObj));
-        lines.add(
-            RenderLine.metric(
-                I18n.format("rwg.eff.spawns"),
-                format1(entry.spawnsPerMinute),
-                Math.min(1.0D, entry.spawnsPerMinute / 200.0D),
-                true));
-        lines.add(
-            RenderLine.metric(
-                I18n.format("rwg.eff.chunks"),
-                format1(entry.chunksPerMinute),
-                Math.min(1.0D, entry.chunksPerMinute / 120.0D),
-                true));
-
-        lines.add(RenderLine.spacer(5));
-        lines.add(RenderLine.section(I18n.format("rwg.eff.client")));
-        double fps = frameMs <= 0.01D ? 0.0D : 1000.0D / frameMs;
-        lines.add(RenderLine.metric(I18n.format("rwg.eff.fps"), format1(fps), Math.min(1.0D, fps / 120.0D), false));
-        lines.add(
-            RenderLine
-                .metric(I18n.format("rwg.eff.frame"), format1(frameMs) + " ms", Math.min(1.0D, frameMs / 50.0D), true));
-        double meshLoad = MetricsRegistry.meshLoad() * 100.0D;
-        int meshThreads = MetricsRegistry.meshThreads();
-        lines.add(
-            RenderLine.metric(
-                I18n.format("rwg.eff.mesh"),
-                format1(meshLoad) + "% (" + meshThreads + ")",
-                meshLoad / 100.0D,
-                true));
-        Runtime rt = Runtime.getRuntime();
-        long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);
-        long maxMb = Math.max(1L, rt.maxMemory() / (1024L * 1024L));
-        lines.add(
-            RenderLine
-                .metric(I18n.format("rwg.eff.heap"), usedMb + " / " + maxMb + " MB", (double) usedMb / maxMb, true));
-        long gcCount = MetricsRegistry.gcCountSinceReset();
-        long gcMs = MetricsRegistry.gcTimeMsSinceReset();
-        lines.add(
-            RenderLine.metric(
-                I18n.format("rwg.eff.gc"),
-                gcCount + " (" + gcMs + " ms)",
-                Math.min(1.0D, gcMs / 2000.0D),
-                true));
-        String spikeText = (entry.lastSpike == null || entry.lastSpike.isEmpty()) ? I18n.format("rwg.eff.no.data")
-            : entry.lastSpike;
-        lines.add(RenderLine.multiline(I18n.format("rwg.eff.spike"), spikeText, colW, fontRendererObj));
-        return lines;
-    }
-
-    private List<RenderLine> buildGenerationColumn(MetricsSnapshot.DimensionEntry entry, int colW) {
-        List<RenderLine> lines = new ArrayList<RenderLine>();
-        lines.add(RenderLine.section(I18n.format("rwg.eff.generation")));
-        lines.add(phaseLine(entry, GenPhase.NOISE, "rwg.eff.phase.noise"));
-        lines.add(phaseLine(entry, GenPhase.TERRAIN, "rwg.eff.phase.terrain"));
-        lines.add(phaseLine(entry, GenPhase.SURFACE, "rwg.eff.phase.surface"));
-        lines.add(phaseLine(entry, GenPhase.CAVES, "rwg.eff.phase.caves"));
-        lines.add(phaseLine(entry, GenPhase.STRUCTURES, "rwg.eff.phase.structures"));
-        lines.add(phaseLine(entry, GenPhase.SKYLIGHT, "rwg.eff.phase.skylight"));
-        lines.add(phaseLine(entry, GenPhase.POPULATE, "rwg.eff.phase.populate"));
-        lines.add(phaseLine(entry, GenPhase.TOTAL, "rwg.eff.phase.total"));
-
-        lines.add(RenderLine.spacer(5));
-        lines.add(RenderLine.section(I18n.format("rwg.eff.profile")));
-        lines.add(bucketLine(entry, TickBucket.CHUNK_GEN, "rwg.eff.bucket.chunkgen"));
-        lines.add(bucketLine(entry, TickBucket.LIGHT, "rwg.eff.bucket.light"));
-        lines.add(bucketLine(entry, TickBucket.ENTITY, "rwg.eff.bucket.entity"));
-        lines.add(bucketLine(entry, TickBucket.SPAWN, "rwg.eff.bucket.spawn"));
-        lines.add(bucketLine(entry, TickBucket.IO, "rwg.eff.bucket.io"));
-        lines.add(bucketLine(entry, TickBucket.NEORISM, "rwg.eff.bucket.neorism"));
-        lines.add(bucketLine(entry, TickBucket.OTHER, "rwg.eff.bucket.other"));
-        return lines;
-    }
-
-    private RenderLine phaseLine(MetricsSnapshot.DimensionEntry entry, GenPhase phase, String key) {
-        double value = entry.phaseAvgMs[phase.ordinal()];
-        long count = entry.phaseCount[phase.ordinal()];
-        String text = count == 0L ? I18n.format("rwg.eff.no.data") : format1(value) + " ms (" + count + ")";
-        double fraction = phase == GenPhase.TOTAL ? Math.min(1.0D, value / 50.0D) : Math.min(1.0D, value / 20.0D);
-        return RenderLine.metric(I18n.format(key), text, count == 0L ? 0.0D : fraction, true);
-    }
-
-    private RenderLine bucketLine(MetricsSnapshot.DimensionEntry entry, TickBucket bucket, String key) {
-        long samples = entry.bucketSamples[bucket.ordinal()];
-        double share = entry.bucketTotal <= 0L ? 0.0D : (double) samples / (double) entry.bucketTotal;
-        String text = entry.bucketTotal <= 0L ? I18n.format("rwg.eff.no.data") : format1(share * 100.0D) + "%";
-        return RenderLine.metric(I18n.format(key), text, share, true);
-    }
-
-    private static int measureHeight(List<RenderLine> lines) {
-        int h = 0;
-        for (RenderLine line : lines) {
-            h += line.height;
-        }
-        return h;
-    }
-
-    private void drawColumn(List<RenderLine> lines, int x, int startY, int clipTop, int clipBottom, int width,
-        int scroll) {
-        int y = startY - scroll;
-        for (RenderLine line : lines) {
-            int nextY = y + line.height;
-            if (nextY >= clipTop && y <= clipBottom - 8) {
-                line.draw(this, x, y, width, clipTop, clipBottom);
-            }
-            y = nextY;
-        }
+    @Override
+    public boolean doesGuiPauseGame() {
+        return false;
     }
 
     private static String format1(double value) {
@@ -446,93 +644,11 @@ public class GuiRwgEffectiveness extends GuiScreen {
         return String.format(Locale.ROOT, "%.1f", value);
     }
 
-    @Override
-    public boolean doesGuiPauseGame() {
-        return false;
+    private static String translate(String key) {
+        return StatCollector.translateToLocal(key);
     }
 
-    private static final class RenderLine {
-
-        final int kind; // 0=section, 1=metric, 2=multiline, 3=spacer
-        final String label;
-        final String value;
-        final List<String> wrapped;
-        final double fraction;
-        final boolean warnHigh;
-        final int height;
-
-        private RenderLine(int kind, String label, String value, List<String> wrapped, double fraction,
-            boolean warnHigh, int height) {
-            this.kind = kind;
-            this.label = label;
-            this.value = value;
-            this.wrapped = wrapped;
-            this.fraction = fraction;
-            this.warnHigh = warnHigh;
-            this.height = height;
-        }
-
-        static RenderLine section(String title) {
-            return new RenderLine(0, title, "", null, 0.0D, false, 14);
-        }
-
-        static RenderLine metric(String label, String value, double fraction, boolean warnHigh) {
-            return new RenderLine(1, label, value, null, fraction, warnHigh, 12);
-        }
-
-        @SuppressWarnings("unchecked")
-        static RenderLine multiline(String label, String value, int width, net.minecraft.client.gui.FontRenderer font) {
-            List<String> wrapped = font.listFormattedStringToWidth(value == null ? "" : value, Math.max(40, width - 4));
-            int h = 11 + Math.max(1, wrapped.size()) * 9 + 3;
-            return new RenderLine(2, label, value, wrapped, 0.0D, false, h);
-        }
-
-        static RenderLine spacer(int h) {
-            return new RenderLine(3, "", "", null, 0.0D, false, h);
-        }
-
-        void draw(GuiRwgEffectiveness gui, int x, int y, int width, int clipTop, int clipBottom) {
-            if (kind == 0) {
-                if (y >= clipTop && y + 11 <= clipBottom) {
-                    gui.fontRendererObj.drawStringWithShadow(label, x, y, COLOR_ACCENT);
-                    drawRect(x, y + 10, x + width, y + 11, COLOR_DIVIDER);
-                }
-            } else if (kind == 1) {
-                if (y >= clipTop && y + 10 <= clipBottom) {
-                    int valW = gui.fontRendererObj.getStringWidth(value);
-                    int maxLabelW = Math.max(10, width - valW - 6);
-                    String trimmed = gui.fontRendererObj.trimStringToWidth(label, maxLabelW);
-                    gui.fontRendererObj.drawString(trimmed, x, y, COLOR_LABEL);
-                    gui.fontRendererObj.drawString(value, x + width - valW, y, COLOR_VALUE);
-                    double clamped = Math.max(0.0D, Math.min(1.0D, fraction));
-                    int barY = y + 9;
-                    drawRect(x, barY, x + width, barY + 1, COLOR_BAR_BG);
-                    if (clamped > 0.0D) {
-                        int fillColor = COLOR_BAR_FILL;
-                        if (warnHigh) {
-                            fillColor = clamped >= 0.85D ? COLOR_BAR_CRIT
-                                : (clamped >= 0.5D ? COLOR_BAR_WARN : COLOR_BAR_FILL);
-                        }
-                        drawRect(x, barY, x + (int) Math.round(width * clamped), barY + 1, fillColor);
-                    }
-                }
-            } else if (kind == 2) {
-                if (y >= clipTop && y + 9 <= clipBottom) {
-                    gui.fontRendererObj.drawString(label, x, y, COLOR_LABEL);
-                }
-                int ly = y + 10;
-                if (wrapped != null) {
-                    for (String line : wrapped) {
-                        if (ly >= clipTop && ly + 9 <= clipBottom) {
-                            gui.fontRendererObj.drawString(line, x + 4, ly, COLOR_VALUE);
-                        }
-                        ly += 9;
-                    }
-                }
-                if (ly + 1 >= clipTop && ly + 2 <= clipBottom) {
-                    drawRect(x, ly + 1, x + width, ly + 2, COLOR_BAR_BG);
-                }
-            }
-        }
+    private static String translate(String key, Object... args) {
+        return StatCollector.translateToLocalFormatted(key, args);
     }
 }
