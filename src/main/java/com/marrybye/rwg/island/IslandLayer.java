@@ -21,6 +21,11 @@ import rwg.util.NoiseGenerator;
  */
 public final class IslandLayer {
 
+    /** Mask value at the shoreline: below it the column is ocean, above it the column is coast. */
+    public static final float SHALLOW_OCEAN_MAX = 0.62F;
+    /** Mask value where the shallow shelf ends and the deep ocean floor begins. */
+    public static final float DEEP_OCEAN_MAX = 0.35F;
+
     private final NoiseGenerator perlin;
     private final long islandSeed;
     private final long islandSeedOffset;
@@ -212,13 +217,34 @@ public final class IslandLayer {
      * undulating floors for ruins and shipwrecks.
      */
     public static float seaFloor(NoiseGenerator perlin, int x, int z, float ocean) {
-        float t = Math.max(0.0F, Math.min(1.0F, ocean));
-        float depthFactor = 1.0F - t * t;
-        float depth = Math.max(1.0F, ConfigRWG.oceanDepth) * depthFactor;
-        float baseFloor = ConfigRWG.seaLevel - 6.0F - depth;
+        float t = Math.max(0.0F, Math.min(SHALLOW_OCEAN_MAX, ocean));
+        float maxDepth = Math.max(1.0F, ConfigRWG.oceanDepth);
+
+        float baseFloor;
+        float reliefScale;
+        float maxCeiling;
+        if (t < DEEP_OCEAN_MAX) {
+            // Deep ocean: basin shape kept well below the monument clearance line.
+            float depthFactor = 1.0F - t * t;
+            baseFloor = ConfigRWG.seaLevel - 6.0F - maxDepth * depthFactor;
+            reliefScale = 0.25F + 0.75F * depthFactor;
+            maxCeiling = ConfigRWG.seaLevel - 10.0F;
+        } else {
+            // Shallow shelf: joins the deep ocean with exact C1 continuity at DEEP_OCEAN_MAX and rises smoothly to
+            // seaLevel - 4.5 at SHALLOW_OCEAN_MAX so reefs, kelp, fish and boats keep natural shallow-water depth.
+            float s = (SHALLOW_OCEAN_MAX - t) / (SHALLOW_OCEAN_MAX - DEEP_OCEAN_MAX);
+            s = s < 0.0F ? 0.0F : (s > 1.0F ? 1.0F : s);
+            float smooth = s * s * (3.0F - 2.0F * s);
+            float boundaryDepthFactor = 1.0F - DEEP_OCEAN_MAX * DEEP_OCEAN_MAX;
+            float boundaryFloor = ConfigRWG.seaLevel - 6.0F - maxDepth * boundaryDepthFactor;
+            float boundaryRelief = 0.25F + 0.75F * boundaryDepthFactor;
+            float shoreFloor = ConfigRWG.seaLevel - 4.5F;
+            baseFloor = shoreFloor + (boundaryFloor - shoreFloor) * smooth;
+            reliefScale = 0.10F + (boundaryRelief - 0.10F) * smooth;
+            maxCeiling = (ConfigRWG.seaLevel - 3.0F) - 7.0F * smooth;
+        }
 
         // Multi-scale relief: basins/plateaus + oceanic ridges/seamounts + rolling seabed hills + fine ripples.
-        float reliefScale = 0.25F + 0.75F * depthFactor;
         float basins = perlin.noise2(x / 170.0F, z / 170.0F) * 8.5F;
         float ridgeRaw = 1.0F - Math.abs(perlin.noise2(x / 88.0F + 19.3F, z / 88.0F - 11.7F));
         float ridges = (ridgeRaw * ridgeRaw - 0.35F) * 12.0F;
@@ -226,7 +252,6 @@ public final class IslandLayer {
         float ripples = perlin.noise2(x / 14.0F, z / 14.0F) * 1.5F;
 
         float floor = baseFloor + (basins + ridges + hills + ripples) * reliefScale;
-        float maxCeiling = ConfigRWG.seaLevel - (t < 0.35F ? 10.0F : 3.5F);
         if (floor > maxCeiling) {
             floor = maxCeiling;
         }

@@ -328,7 +328,8 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                     float river = isOceanBiome ? 0f : cmr.getRiverStrength(wx, wy);
                     riverStrength[i * 16 + j] = river;
                     float raw = soleBiome.rNoise(perlin, cell, wx, wy, ocean, 1f, river + 1f);
-                    testHeight[i * 16 + j] = isOceanBiome ? raw : cmr.calculateRiver(wx, wy, river, raw);
+                    testHeight[i * 16 + j] = isOceanBiome ? raw
+                        : cmr.applyCoastProfile(wx, wy, cmr.calculateRiver(wx, wy, river, raw), ocean);
                 }
             }
             return testHeight;
@@ -502,6 +503,7 @@ public class ChunkGeneratorRealistic implements IChunkProvider {
                 if (biomes[j * 16 + i] == null) {
                     biomes[j * 16 + i] = RealisticBiomeBase.getBiome(activeBiomes[0]);
                 }
+                testHeight[i * 16 + j] = cmr.applyCoastProfile(wx, wy, testHeight[i * 16 + j], ocean);
             }
         }
 
