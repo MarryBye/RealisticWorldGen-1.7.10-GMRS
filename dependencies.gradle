@@ -34,7 +34,7 @@ dependencies {
 
     // Own mods: local sibling build first, latest GitHub release second.
     implementation(ownMod("MBUI-1.7.10-GMRS", "2.0.0"))
-    implementation(ownMod("WorldClimateController-1.7.10-GMRS", "0.1.0"))
+    implementation(ownMod("WorldClimateController-1.7.10-GMRS", "0.2.0"))
 
     // Optional biome providers. Only loaded when the matching mod is present.
     compileOnly rfg.deobf("curse.maven:biomes-o-plenty-220318:2499612")

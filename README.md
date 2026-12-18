@@ -47,7 +47,7 @@ Realistic World Gen runs on Minecraft 1.7.10 with Forge 10.13.4.1614 and the GT 
 | GTNHLib | 0.12.17 | [Modrinth](https://modrinth.com/mod/gtnhlib) |
 | Hodgepodge | 2.8.23 | [Modrinth](https://modrinth.com/mod/hodgepodge) |
 | MBUI | 2.0.0 | [GitHub releases](https://github.com/MarryBye/MBUI-1.7.10-GMRS/releases) |
-| WorldClimateController | 0.1.0 | [GitHub releases](https://github.com/MarryBye/WorldClimateController-1.7.10-GMRS/releases) |
+| WorldClimateController | 0.2.0 | [GitHub releases](https://github.com/MarryBye/WorldClimateController-1.7.10-GMRS/releases) |
 
 Angelica is an optional client-side rendering mod: RWG does not require it and runs on servers without it. Optional integrations: [Angelica](https://modrinth.com/mod/angelica) 2.2.52+, [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS/releases), [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS/releases), [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS/releases), [Immersive Cavegen](https://modrinth.com/mod/icg), Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, and Et Futurum Requiem.
 
