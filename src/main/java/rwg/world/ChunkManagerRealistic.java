@@ -34,10 +34,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     /** Mask value where the beach reaches its full height; below it the coast slopes into the sea. */
     public static final float COAST_CREST = 1.0f;
 
-    /** Cell size of continent biome regions; deliberately large so continents get broad coherent biomes. */
-    private static final double CONTINENT_BIOME_SCALE = 950.0D;
-    private static final long ISLAND_BIOME_SALT = 0x243F6A8885A308D3L;
-
     private List<BiomeGenBase> biomesToSpawnIn;
 
     private NoiseGenerator perlin;
@@ -45,8 +41,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     private IslandLayer islandLayer;
     private WorldClimate climate;
     private long seed;
-
-    private CellNoise biomecell;
 
     private ArrayList<RealisticBiomeBase> biomes_snow;
     private ArrayList<RealisticBiomeBase> biomes_cold_snowy;
@@ -57,17 +51,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
     private ArrayList<RealisticBiomeBase> biomes_hot_humid;
     private ArrayList<RealisticBiomeBase> biomes_wet;
     private ArrayList<RealisticBiomeBase> biomes_small;
-    private int biomes_snowLength;
-    private int biomes_coldSnowyLength;
-    private int biomes_coldLength;
-    private int biomes_temperateLength;
-    private int biomes_warmDryLength;
-    private int biomes_hotLength;
-    private int biomes_hotHumidLength;
-    private int biomes_wetLength;
-    private int biomes_smallLength;
-
-    private boolean smallEnabled;
 
     private final ThreadLocal<BiomeCache> biomeDataCache = new ThreadLocal<BiomeCache>() {
 
@@ -140,7 +123,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         perlin = NoiseSelector.createNoiseGenerator(seed);
         cell = new CellNoise(seed, (short) 0);
         cell.setUseDistance(true);
-        biomecell = new CellNoise(seed, (short) 0);
         islandLayer = new IslandLayer(seed, perlin);
         climate = WorldClimate.forSeed(seed);
         RwgWccCompat.registerStaticDescriptors();
@@ -226,18 +208,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         biomes_hot.addAll(supportHot);
         biomes_wet.addAll(Support.getBiomes(BiomeCategory.WET, legacy));
         biomes_small.addAll(Support.getBiomes(BiomeCategory.SMALL, legacy));
-
-        biomes_snowLength = biomes_snow.size();
-        biomes_coldSnowyLength = biomes_cold_snowy.size();
-        biomes_coldLength = biomes_cold.size();
-        biomes_temperateLength = biomes_temperate.size();
-        biomes_warmDryLength = biomes_warm_dry.size();
-        biomes_hotLength = biomes_hot.size();
-        biomes_hotHumidLength = biomes_hot_humid.size();
-        biomes_wetLength = biomes_wet.size();
-        biomes_smallLength = biomes_small.size();
-
-        smallEnabled = biomes_smallLength > (legacy ? 1 : 0);
 
         RwgWccCompat.registerLandProfiles(
             biomes_snow,
@@ -372,7 +342,8 @@ public class ChunkManagerRealistic extends WorldChunkManager {
                         regionX = cellX * 16 + siteIndex;
                         regionZ = cellZ * 16 + siteIndex;
                     }
-                    output = RwgWccCompat.selectLand(seed, par1, par2, scratch[0], scratch[1], role, regionX, regionZ);
+                    output = RwgWccCompat
+                        .selectIslandLand(seed, par1, par2, scratch[0], scratch[1], role, regionX, regionZ);
                 } else {
                     float[] island = islandScratch.get();
                     if (islandLayer.sampleIsland(par1, par2, island)) {
@@ -400,18 +371,10 @@ public class ChunkManagerRealistic extends WorldChunkManager {
                             regionZ = cellZ * 16 + siteIndex;
                         }
                         output = RwgWccCompat
-                            .selectLand(seed, par1, par2, scratch[0], scratch[1], role, regionX, regionZ);
+                            .selectIslandLand(seed, par1, par2, scratch[0], scratch[1], role, regionX, regionZ);
                     } else if (ocean <= COAST_MAX) {
                         climate.sampleClimate(par1, par2, scratch);
-                        output = RwgWccCompat.selectLand(
-                            seed,
-                            par1,
-                            par2,
-                            scratch[0],
-                            scratch[1],
-                            BiomeRole.COAST,
-                            par1 >> 5,
-                            par2 >> 5);
+                        output = RwgWccCompat.selectLand(seed, par1, par2, scratch[0], scratch[1], BiomeRole.COAST);
                     }
                 }
             }
@@ -419,8 +382,7 @@ public class ChunkManagerRealistic extends WorldChunkManager {
 
         if (output == null) {
             climate.sampleClimate(par1, par2, scratch);
-            output = RwgWccCompat
-                .selectLand(seed, par1, par2, scratch[0], scratch[1], BiomeRole.LAND, par1 >> 5, par2 >> 5);
+            output = RwgWccCompat.selectLand(seed, par1, par2, scratch[0], scratch[1], BiomeRole.LAND);
         }
         if (output == null) {
             output = RealisticBiomeBase.woodhills;
@@ -587,12 +549,6 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         }
 
         return par1ArrayOfFloat;
-    }
-
-    @Override
-    public float getTemperatureAtHeight(float par1, int par2) {
-        // Delegate to super so client weather/temperature hooks (such as Snowfall absolute winter) run cleanly.
-        return super.getTemperatureAtHeight(par1, par2);
     }
 
     public BiomeGenBase[] getBiomesForGeneration(BiomeGenBase[] par1ArrayOfBiomeGenBase, int par2, int par3, int par4,

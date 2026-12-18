@@ -12,6 +12,7 @@ import com.marrybye.worldclimatecontroller.api.BiomeDescriptor;
 import com.marrybye.worldclimatecontroller.api.BiomeRegistry;
 import com.marrybye.worldclimatecontroller.api.BiomeRole;
 import com.marrybye.worldclimatecontroller.api.BiomeSelectionEngine;
+import com.marrybye.worldclimatecontroller.api.ClimateBands;
 import com.marrybye.worldclimatecontroller.api.PlacementContext;
 import com.marrybye.worldclimatecontroller.api.WorldClimate;
 
@@ -27,13 +28,26 @@ import rwg.terrain.TerrainHilly;
  * RWG's adapter to WorldClimateController: RWG exposes its terrain profiles as WCC biome descriptors and asks WCC
  * which profile/biome belongs in each ocean, coast and land column. RWG no longer computes climate or knows Aqua
  * internals; Aqua simply owns the water roles by higher WCC priority.
+ *
+ * <p>
+ * Land and coast descriptors carry the same temperature-band and humidity constraints the old RWG climate pools used.
+ * Continental selection is unanchored so WCC's coherent placement variation noise gives broad irregular regions;
+ * island cells/sites pass an anchor cell instead so every column of an island site picks the same biome.
  */
 public final class RwgWccCompat {
 
     public static final String WORLD_TYPE_ID = "rwg";
 
+    private static final float HUMIDITY_MIN = -1.0F;
+    private static final float HUMIDITY_MAX = 1.0F;
+    private static final float TEMPERATURE_MIN = -2.0F;
+    private static final float TEMPERATURE_MAX = 2.0F;
+    private static final float WARM_WET_MIN = ClimateBands.HUM_2_MAX;
+    private static final float HOT_HUMID_MIN = ClimateBands.HUM_3_MAX;
+    /** RWG's cold-to-snowy sub-band border: colder half of the Cold band, matching 26.4 Snowy Taiga borders. */
+    private static final float COLD_SNOWY_MAX = -0.32F;
+
     private static final Map<String, RealisticBiomeBase> PROFILES = new HashMap<String, RealisticBiomeBase>();
-    private static final Map<String, BiomeDescriptor> PROFILE_DESCRIPTORS = new HashMap<String, BiomeDescriptor>();
     private static final Map<String, RealisticBiomeBase> WRAPPERS = new HashMap<String, RealisticBiomeBase>();
     private static boolean staticRegistered;
     private static boolean landRegistered;
@@ -47,24 +61,77 @@ public final class RwgWccCompat {
         }
         staticRegistered = true;
 
-        registerProfile(RealisticBiomeBase.oceanIce, BiomeRole.OCEAN, 0, 0, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanCold, BiomeRole.OCEAN, 1, 1, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanTemperate, BiomeRole.OCEAN, 2, 2, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanWet, BiomeRole.OCEAN, 3, 3, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanHot, BiomeRole.OCEAN, 4, 4, 50, 1.0F);
+        registerProfile(RealisticBiomeBase.oceanIce, BiomeRole.OCEAN, 0, 0, HUMIDITY_MIN, HUMIDITY_MAX, 50, 1.0F);
+        registerProfile(RealisticBiomeBase.oceanCold, BiomeRole.OCEAN, 1, 1, HUMIDITY_MIN, HUMIDITY_MAX, 50, 1.0F);
+        registerProfile(RealisticBiomeBase.oceanTemperate, BiomeRole.OCEAN, 2, 2, HUMIDITY_MIN, HUMIDITY_MAX, 50, 1.0F);
+        registerProfile(RealisticBiomeBase.oceanWet, BiomeRole.OCEAN, 3, 3, HUMIDITY_MIN, HUMIDITY_MAX, 50, 1.0F);
+        registerProfile(RealisticBiomeBase.oceanHot, BiomeRole.OCEAN, 4, 4, HUMIDITY_MIN, HUMIDITY_MAX, 50, 1.0F);
 
-        registerProfile(RealisticBiomeBase.oceanDeepIce, BiomeRole.DEEP_OCEAN, 0, 0, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanDeepCold, BiomeRole.DEEP_OCEAN, 1, 1, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanDeepTemperate, BiomeRole.DEEP_OCEAN, 2, 2, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanDeepWet, BiomeRole.DEEP_OCEAN, 3, 3, 50, 1.0F);
-        registerProfile(RealisticBiomeBase.oceanHot, BiomeRole.DEEP_OCEAN, 4, 4, 50, 1.0F);
+        registerProfile(
+            RealisticBiomeBase.oceanDeepIce,
+            BiomeRole.DEEP_OCEAN,
+            0,
+            0,
+            HUMIDITY_MIN,
+            HUMIDITY_MAX,
+            50,
+            1.0F);
+        registerProfile(
+            RealisticBiomeBase.oceanDeepCold,
+            BiomeRole.DEEP_OCEAN,
+            1,
+            1,
+            HUMIDITY_MIN,
+            HUMIDITY_MAX,
+            50,
+            1.0F);
+        registerProfile(
+            RealisticBiomeBase.oceanDeepTemperate,
+            BiomeRole.DEEP_OCEAN,
+            2,
+            2,
+            HUMIDITY_MIN,
+            HUMIDITY_MAX,
+            50,
+            1.0F);
+        registerProfile(
+            RealisticBiomeBase.oceanDeepWet,
+            BiomeRole.DEEP_OCEAN,
+            3,
+            3,
+            HUMIDITY_MIN,
+            HUMIDITY_MAX,
+            50,
+            1.0F);
+        // 26.4 maps the hot deep ocean to the same Ocean Oasis/warm profile as the shallow hot ocean.
+        registerProfile(RealisticBiomeBase.oceanHot, BiomeRole.DEEP_OCEAN, 4, 4, HUMIDITY_MIN, HUMIDITY_MAX, 50, 1.0F);
 
-        registerProfile(RealisticBiomeBase.coastIce, BiomeRole.COAST, 0, 0, 0, 1.0F);
-        registerProfile(RealisticBiomeBase.coastColdCliff, BiomeRole.COAST, 1, 1, 0, 0.55F);
-        registerProfile(RealisticBiomeBase.coastColdSlope, BiomeRole.COAST, 1, 1, 0, 0.45F);
-        registerProfile(RealisticBiomeBase.coastDunes, BiomeRole.COAST, 2, 4, 0, 1.0F);
-        registerProfile(RealisticBiomeBase.coastMangrove, BiomeRole.COAST, 3, 3, 0, 0.8F);
-        registerProfile(RealisticBiomeBase.coastOasis, BiomeRole.COAST, 4, 4, 0, 0.8F);
+        // Coasts restore the old humidity-dependent mapping: cold cliff/slope, warm mangrove/dunes,
+        // hot oasis/dunes, plus frozen ice coast and temperate dunes.
+        registerProfile(RealisticBiomeBase.coastIce, BiomeRole.COAST, 0, 0, HUMIDITY_MIN, HUMIDITY_MAX, 0, 1.0F);
+        registerProfile(
+            RealisticBiomeBase.coastColdCliff,
+            BiomeRole.COAST,
+            1,
+            1,
+            HUMIDITY_MIN,
+            ClimateBands.HUM_1_MAX,
+            0,
+            1.0F);
+        registerProfile(
+            RealisticBiomeBase.coastColdSlope,
+            BiomeRole.COAST,
+            1,
+            1,
+            ClimateBands.HUM_1_MAX,
+            HUMIDITY_MAX,
+            0,
+            1.0F);
+        registerProfile(RealisticBiomeBase.coastDunes, BiomeRole.COAST, 2, 2, HUMIDITY_MIN, HUMIDITY_MAX, 0, 1.0F);
+        registerProfile(RealisticBiomeBase.coastDunes, BiomeRole.COAST, 3, 3, HUMIDITY_MIN, WARM_WET_MIN, 0, 1.0F);
+        registerProfile(RealisticBiomeBase.coastDunes, BiomeRole.COAST, 4, 4, HUMIDITY_MIN, HOT_HUMID_MIN, 0, 1.0F);
+        registerProfile(RealisticBiomeBase.coastMangrove, BiomeRole.COAST, 3, 3, WARM_WET_MIN, HUMIDITY_MAX, 0, 1.0F);
+        registerProfile(RealisticBiomeBase.coastOasis, BiomeRole.COAST, 4, 4, HOT_HUMID_MIN, HUMIDITY_MAX, 0, 1.0F);
 
         // RWG base rivers as fallback water-role descriptors below Aqua's positive owner tier.
         registerRiver(RWGBiomes.baseRiverIce, 0, 0, 1.0F);
@@ -91,24 +158,35 @@ public final class RwgWccCompat {
             return;
         }
         landRegistered = true;
-        registerPool(snow, 0, 0);
-        registerPool(coldSnowy, 1, 1);
-        registerPool(cold, 1, 1);
-        registerPool(temperate, 2, 2);
-        registerPool(warmDry, 3, 3);
-        registerPool(wet, 3, 3);
-        registerPool(hot, 4, 4);
-        registerPool(hotHumid, 4, 4);
+        registerPool(snow, 0, 0, TEMPERATURE_MIN, TEMPERATURE_MAX, HUMIDITY_MIN, HUMIDITY_MAX);
+        registerPool(coldSnowy, 1, 1, TEMPERATURE_MIN, COLD_SNOWY_MAX, HUMIDITY_MIN, HUMIDITY_MAX);
+        registerPool(cold, 1, 1, COLD_SNOWY_MAX, TEMPERATURE_MAX, HUMIDITY_MIN, HUMIDITY_MAX);
+        registerPool(temperate, 2, 2, TEMPERATURE_MIN, TEMPERATURE_MAX, HUMIDITY_MIN, HUMIDITY_MAX);
+        registerPool(warmDry, 3, 3, TEMPERATURE_MIN, TEMPERATURE_MAX, HUMIDITY_MIN, WARM_WET_MIN);
+        registerPool(wet, 3, 3, TEMPERATURE_MIN, TEMPERATURE_MAX, WARM_WET_MIN, HUMIDITY_MAX);
+        registerPool(hot, 4, 4, TEMPERATURE_MIN, TEMPERATURE_MAX, HUMIDITY_MIN, HOT_HUMID_MIN);
+        registerPool(hotHumid, 4, 4, TEMPERATURE_MIN, TEMPERATURE_MAX, HOT_HUMID_MIN, HUMIDITY_MAX);
         registerSmallPool(small);
     }
 
-    private static void registerPool(List<RealisticBiomeBase> pool, int minBand, int maxBand) {
+    private static void registerPool(List<RealisticBiomeBase> pool, int minBand, int maxBand, float minTemperature,
+        float maxTemperature, float minHumidity, float maxHumidity) {
         if (pool == null) {
             return;
         }
         for (RealisticBiomeBase rb : pool) {
             if (rb != null && !(rb instanceof RealisticBiomeOcean)) {
-                registerProfile(rb, BiomeRole.LAND, minBand, maxBand, 0, 1.0F);
+                registerProfile(
+                    rb,
+                    BiomeRole.LAND,
+                    minBand,
+                    maxBand,
+                    minTemperature,
+                    maxTemperature,
+                    minHumidity,
+                    maxHumidity,
+                    0,
+                    1.0F);
             }
         }
     }
@@ -119,7 +197,17 @@ public final class RwgWccCompat {
         }
         for (RealisticBiomeBase rb : pool) {
             if (rb != null && rb.baseBiome != null) {
-                registerProfile(rb, BiomeRole.LAND, 0, 4, 0, 0.08F);
+                registerProfile(
+                    rb,
+                    BiomeRole.LAND,
+                    0,
+                    4,
+                    TEMPERATURE_MIN,
+                    TEMPERATURE_MAX,
+                    HUMIDITY_MIN,
+                    HUMIDITY_MAX,
+                    0,
+                    0.08F);
             }
         }
     }
@@ -131,35 +219,43 @@ public final class RwgWccCompat {
         BiomeRegistry.register(
             new BiomeDescriptor(biome, RWG.MODID).roles(BiomeRole.RIVER)
                 .temperatureBands(minBand, maxBand)
+                .humidity(HUMIDITY_MIN, HUMIDITY_MAX)
                 .priority(40)
                 .weight(weight)
                 .worldTypes(WORLD_TYPE_ID));
     }
 
-    private static void registerProfile(RealisticBiomeBase rb, BiomeRole role, int minBand, int maxBand, int priority,
-        float weight) {
+    private static void registerProfile(RealisticBiomeBase rb, BiomeRole role, int minBand, int maxBand,
+        float minHumidity, float maxHumidity, int priority, float weight) {
+        registerProfile(
+            rb,
+            role,
+            minBand,
+            maxBand,
+            TEMPERATURE_MIN,
+            TEMPERATURE_MAX,
+            minHumidity,
+            maxHumidity,
+            priority,
+            weight);
+    }
+
+    private static void registerProfile(RealisticBiomeBase rb, BiomeRole role, int minBand, int maxBand,
+        float minTemperature, float maxTemperature, float minHumidity, float maxHumidity, int priority, float weight) {
         if (rb == null || rb.baseBiome == null) {
             return;
         }
         String profileKey = "rwg:" + rb.biomeID;
         PROFILES.put(profileKey, rb);
-        String descriptorKey = role.ordinal() + ":" + profileKey;
-        BiomeDescriptor existing = PROFILE_DESCRIPTORS.get(descriptorKey);
-        if (existing != null) {
-            existing.temperatureBands(
-                Math.min(existing.getMinTemperatureBand(), minBand),
-                Math.max(existing.getMaxTemperatureBand(), maxBand));
-            BiomeRegistry.register(existing);
-            return;
-        }
-        BiomeDescriptor descriptor = new BiomeDescriptor(rb.baseBiome, RWG.MODID).roles(role)
-            .temperatureBands(minBand, maxBand)
-            .priority(priority)
-            .weight(weight)
-            .profile(profileKey)
-            .worldTypes(WORLD_TYPE_ID);
-        PROFILE_DESCRIPTORS.put(descriptorKey, descriptor);
-        BiomeRegistry.register(descriptor);
+        BiomeRegistry.register(
+            new BiomeDescriptor(rb.baseBiome, RWG.MODID).roles(role)
+                .temperatureBands(minBand, maxBand)
+                .temperatureRange(minTemperature, maxTemperature)
+                .humidity(minHumidity, maxHumidity)
+                .priority(priority)
+                .weight(weight)
+                .profile(profileKey)
+                .worldTypes(WORLD_TYPE_ID));
     }
 
     public static RealisticBiomeBase selectOcean(long seed, int blockX, int blockZ, boolean deep) {
@@ -175,7 +271,21 @@ public final class RwgWccCompat {
     }
 
     public static RealisticBiomeBase selectLand(long seed, int blockX, int blockZ, float temperature, float humidity,
-        BiomeRole role, int regionX, int regionZ) {
+        BiomeRole role) {
+        PlacementContext context = new PlacementContext(
+            seed,
+            WORLD_TYPE_ID,
+            role,
+            blockX,
+            blockZ,
+            temperature,
+            humidity,
+            PlacementContext.UNKNOWN_HEIGHT);
+        return resolve(BiomeSelectionEngine.select(context), role, false);
+    }
+
+    public static RealisticBiomeBase selectIslandLand(long seed, int blockX, int blockZ, float temperature,
+        float humidity, BiomeRole role, int regionX, int regionZ) {
         PlacementContext context = new PlacementContext(
             seed,
             WORLD_TYPE_ID,
