@@ -43,7 +43,7 @@ import rwg.world.WorldTypeRealistic;
     acceptableRemoteVersions = "*",
     guiFactory = "com.marrybye.rwg.client.RwgConfigScreenFactory",
     dependencies = "required-after:gtnhlib@[0.12.17,);required-after:unimixins;required-after:hodgepodge@[2.8.23,);"
-        + "required-after:angelica@[2.2.52,);required-after:lwjgl3ify@[3.1.1,);required-after:configui;"
+        + "after:angelica;required-after:lwjgl3ify@[3.1.1,);required-after:configui;"
         + "after:neorism;after:aquaacrobatics;after:snowfall")
 public class RWG {
 

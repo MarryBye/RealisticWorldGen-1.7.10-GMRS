@@ -42,10 +42,9 @@ Realistic World Gen runs on Minecraft 1.7.10 with Forge 10.13.4.1614 and the GT 
 | UniMixins | 0.3.2-all | [Modrinth](https://modrinth.com/mod/unimixins) |
 | GTNHLib | 0.12.17 | [Modrinth](https://modrinth.com/mod/gtnhlib) |
 | Hodgepodge | 2.8.23 | [Modrinth](https://modrinth.com/mod/hodgepodge) |
-| Angelica | 2.2.52 | [Modrinth](https://modrinth.com/mod/angelica) |
 | Config UI | 1.3.0 | [GitHub releases](https://github.com/MarryBye/ConfigUI-1.7.10-GMRS/releases) |
 
-Optional integrations: [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS/releases), [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS/releases), [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS/releases), Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, and Et Futurum Requiem.
+Angelica is an optional client-side rendering mod: RWG does not require it and runs on servers without it. Optional integrations: [Angelica](https://modrinth.com/mod/angelica) 2.2.52+, [Aqua Acrobatics](https://github.com/MarryBye/AquaAcrobatics-1.7.10-GMRS/releases), [Snowfall](https://github.com/MarryBye/Snowfall-1.7.10-GMRS/releases), [Neorism](https://github.com/MarryBye/Neorism-1.7.10-GMRS/releases), Biomes O' Plenty, ExtrabiomesXL, Thaumcraft 4, Botania, Applied Energistics 2, and Et Futurum Requiem.
 
 ## Installation
 
