@@ -24,6 +24,16 @@ public class RealisticBiomeSupport extends RealisticBiomeBase {
     public EditBase[] edits;
     public int editLength;
 
+    /** Optional WCC placement tuning used by mod support profiles; native RWG profiles keep 1.0. */
+    public float placementWeight = 1.0F;
+    public float placementScale = 1.0F;
+
+    public RealisticBiomeSupport configurePlacement(float weight, float scale) {
+        placementWeight = weight > 0.0F ? weight : 1.0F;
+        placementScale = scale > 0.0F ? scale : 1.0F;
+        return this;
+    }
+
     public RealisticBiomeSupport(BiomeGenBase b, BiomeGenBase riverbiome, TerrainBase t, SurfaceBase[] s,
         EditBase[] e) {
         super(0, b, RealisticBiomeBase.coastDunes, riverbiome);

@@ -176,6 +176,12 @@ public final class RwgWccCompat {
         }
         for (RealisticBiomeBase rb : pool) {
             if (rb != null && !(rb instanceof RealisticBiomeOcean)) {
+                float weight = 1.0F;
+                float placementScale = 1.0F;
+                if (rb instanceof RealisticBiomeSupport) {
+                    weight = ((RealisticBiomeSupport) rb).placementWeight;
+                    placementScale = ((RealisticBiomeSupport) rb).placementScale;
+                }
                 registerProfile(
                     rb,
                     BiomeRole.LAND,
@@ -186,7 +192,8 @@ public final class RwgWccCompat {
                     minHumidity,
                     maxHumidity,
                     0,
-                    1.0F);
+                    weight,
+                    placementScale);
             }
         }
     }
@@ -197,6 +204,8 @@ public final class RwgWccCompat {
         }
         for (RealisticBiomeBase rb : pool) {
             if (rb != null && rb.baseBiome != null) {
+                float weight = rb instanceof RealisticBiomeSupport ? ((RealisticBiomeSupport) rb).placementWeight
+                    : 1.0F;
                 registerProfile(
                     rb,
                     BiomeRole.LAND,
@@ -207,21 +216,67 @@ public final class RwgWccCompat {
                     HUMIDITY_MIN,
                     HUMIDITY_MAX,
                     0,
+                    weight,
                     0.08F);
             }
         }
     }
 
     private static void registerRiver(BiomeGenBase biome, int minBand, int maxBand, float weight) {
+        registerRiver(biome, minBand, maxBand, HUMIDITY_MIN, HUMIDITY_MAX, weight);
+    }
+
+    private static void registerRiver(BiomeGenBase biome, int minBand, int maxBand, float minHumidity,
+        float maxHumidity, float weight) {
         if (biome == null) {
             return;
         }
         BiomeRegistry.register(
             new BiomeDescriptor(biome, RWG.MODID).roles(BiomeRole.RIVER)
                 .temperatureBands(minBand, maxBand)
-                .humidity(HUMIDITY_MIN, HUMIDITY_MAX)
+                .humidity(minHumidity, maxHumidity)
                 .priority(40)
                 .weight(weight)
+                .worldTypes(WORLD_TYPE_ID));
+    }
+
+    /**
+     * Registers a third-party water biome as RWG ocean fallback (below Aqua's positive owner tier). Used by the BOP
+     * sub-ocean biomes, which run through RWG's ocean floor terrain wrapper.
+     */
+    public static void registerSupportOcean(BiomeGenBase biome, boolean deep, int minBand, int maxBand, float weight,
+        float placementScale) {
+        if (biome == null) {
+            return;
+        }
+        RealisticBiomeOcean profile = new RealisticBiomeOcean(biome, deep);
+        registerProfile(
+            profile,
+            deep ? BiomeRole.DEEP_OCEAN : BiomeRole.OCEAN,
+            minBand,
+            maxBand,
+            TEMPERATURE_MIN,
+            TEMPERATURE_MAX,
+            HUMIDITY_MIN,
+            HUMIDITY_MAX,
+            50,
+            weight,
+            placementScale);
+    }
+
+    /** Registers a third-party river biome as an RWG/WCC river fallback (below Aqua's owner tier). */
+    public static void registerSupportRiver(BiomeGenBase biome, int minBand, int maxBand, float minHumidity,
+        float maxHumidity, float weight, float placementScale) {
+        if (biome == null) {
+            return;
+        }
+        BiomeRegistry.register(
+            new BiomeDescriptor(biome, RWG.MODID).roles(BiomeRole.RIVER)
+                .temperatureBands(minBand, maxBand)
+                .humidity(minHumidity, maxHumidity)
+                .priority(40)
+                .weight(weight)
+                .placementScale(placementScale)
                 .worldTypes(WORLD_TYPE_ID));
     }
 
@@ -242,6 +297,23 @@ public final class RwgWccCompat {
 
     private static void registerProfile(RealisticBiomeBase rb, BiomeRole role, int minBand, int maxBand,
         float minTemperature, float maxTemperature, float minHumidity, float maxHumidity, int priority, float weight) {
+        registerProfile(
+            rb,
+            role,
+            minBand,
+            maxBand,
+            minTemperature,
+            maxTemperature,
+            minHumidity,
+            maxHumidity,
+            priority,
+            weight,
+            1.0F);
+    }
+
+    private static void registerProfile(RealisticBiomeBase rb, BiomeRole role, int minBand, int maxBand,
+        float minTemperature, float maxTemperature, float minHumidity, float maxHumidity, int priority, float weight,
+        float placementScale) {
         if (rb == null || rb.baseBiome == null) {
             return;
         }
@@ -254,6 +326,7 @@ public final class RwgWccCompat {
                 .humidity(minHumidity, maxHumidity)
                 .priority(priority)
                 .weight(weight)
+                .placementScale(placementScale)
                 .profile(profileKey)
                 .worldTypes(WORLD_TYPE_ID));
     }

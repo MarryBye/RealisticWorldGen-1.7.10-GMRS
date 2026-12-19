@@ -11,7 +11,12 @@ public class Support {
 
     private static ArrayList<RealisticBiomeSupport> biomes;
     private static ArrayList<BiomeCategory> categories;
+    private static ArrayList<BiomeTier> tiers;
 
+    /**
+     * Legacy support categories. Their ordinal order and the legacy fall-through in
+     * {@link #getBiomes(BiomeCategory, boolean)} are preserved for existing worlds.
+     */
     public enum BiomeCategory {
         SNOW,
         COLD,
@@ -21,9 +26,22 @@ public class Support {
         TEST
     }
 
+    /** Explicit climate pool used by fixed biome lists and WCC profile registration. */
+    public enum BiomeTier {
+        SNOW,
+        COLD,
+        TEMPERATE,
+        WARM_DRY,
+        WET,
+        HOT,
+        HOT_HUMID,
+        SMALL
+    }
+
     public static void init() {
         biomes = new ArrayList<RealisticBiomeSupport>();
         categories = new ArrayList<BiomeCategory>();
+        tiers = new ArrayList<BiomeTier>();
 
         if (Loader.isModLoaded("BiomesOPlenty")) {
             SupportBOP.init();
@@ -44,11 +62,34 @@ public class Support {
     }
 
     public static void addBiome(RealisticBiomeSupport b, BiomeCategory cat) {
+        addBiome(b, cat, tierFor(cat), 1.0F, 1.0F);
+    }
+
+    public static void addBiome(RealisticBiomeSupport b, BiomeCategory legacyCat, BiomeTier tier, float weight,
+        float scale) {
         if (b == null || b.customBiome == null) {
             return;
         }
+        b.configurePlacement(weight, scale);
         biomes.add(b);
-        categories.add(cat);
+        categories.add(legacyCat);
+        tiers.add(tier);
+    }
+
+    private static BiomeTier tierFor(BiomeCategory cat) {
+        switch (cat) {
+            case SNOW:
+                return BiomeTier.SNOW;
+            case COLD:
+                return BiomeTier.COLD;
+            case HOT:
+                return BiomeTier.HOT;
+            case WET:
+                return BiomeTier.WET;
+            case SMALL:
+            default:
+                return BiomeTier.SMALL;
+        }
     }
 
     /**
@@ -60,6 +101,17 @@ public class Support {
         for (int i = 0; i < biomes.size(); i++) {
             BiomeCategory c = categories.get(i);
             if (legacy ? c.ordinal() <= cat.ordinal() : c == cat) {
+                result.add(biomes.get(i));
+            }
+        }
+        return result;
+    }
+
+    /** Exact climate pool for fixed biome lists (new worlds). */
+    public static ArrayList<RealisticBiomeBase> getBiomes(BiomeTier tier) {
+        ArrayList<RealisticBiomeBase> result = new ArrayList<RealisticBiomeBase>();
+        for (int i = 0; i < biomes.size(); i++) {
+            if (tiers.get(i) == tier) {
                 result.add(biomes.get(i));
             }
         }

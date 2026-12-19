@@ -22,6 +22,7 @@ import rwg.biomes.realistic.ocean.RealisticBiomeOcean;
 import rwg.config.ConfigRWG;
 import rwg.support.Support;
 import rwg.support.Support.BiomeCategory;
+import rwg.support.Support.BiomeTier;
 import rwg.util.CellNoise;
 import rwg.util.NoiseGenerator;
 import rwg.util.NoiseSelector;
@@ -191,15 +192,26 @@ public class ChunkManagerRealistic extends WorldChunkManager {
         biomes_hot_humid.add(RealisticBiomeBase.redDesertOasis);
         biomes_hot_humid.add(RealisticBiomeBase.savannaForest);
 
-        ArrayList<RealisticBiomeBase> supportSnow = Support.getBiomes(BiomeCategory.SNOW, legacy);
-        biomes_snow.addAll(supportSnow);
-        biomes_cold_snowy.addAll(supportSnow);
-        ArrayList<RealisticBiomeBase> supportCold = Support.getBiomes(BiomeCategory.COLD, legacy);
-        biomes_cold.addAll(supportCold);
-        ArrayList<RealisticBiomeBase> supportHot = Support.getBiomes(BiomeCategory.HOT, legacy);
-        biomes_hot.addAll(supportHot);
-        biomes_wet.addAll(Support.getBiomes(BiomeCategory.WET, legacy));
-        biomes_small.addAll(Support.getBiomes(BiomeCategory.SMALL, legacy));
+        if (legacy) {
+            ArrayList<RealisticBiomeBase> supportSnow = Support.getBiomes(BiomeCategory.SNOW, true);
+            biomes_snow.addAll(supportSnow);
+            biomes_cold_snowy.addAll(supportSnow);
+            biomes_cold.addAll(Support.getBiomes(BiomeCategory.COLD, true));
+            biomes_hot.addAll(Support.getBiomes(BiomeCategory.HOT, true));
+            biomes_wet.addAll(Support.getBiomes(BiomeCategory.WET, true));
+            biomes_small.addAll(Support.getBiomes(BiomeCategory.SMALL, true));
+        } else {
+            ArrayList<RealisticBiomeBase> supportSnow = Support.getBiomes(BiomeTier.SNOW);
+            biomes_snow.addAll(supportSnow);
+            biomes_cold_snowy.addAll(supportSnow);
+            biomes_cold.addAll(Support.getBiomes(BiomeTier.COLD));
+            biomes_temperate.addAll(Support.getBiomes(BiomeTier.TEMPERATE));
+            biomes_warm_dry.addAll(Support.getBiomes(BiomeTier.WARM_DRY));
+            biomes_wet.addAll(Support.getBiomes(BiomeTier.WET));
+            biomes_hot.addAll(Support.getBiomes(BiomeTier.HOT));
+            biomes_hot_humid.addAll(Support.getBiomes(BiomeTier.HOT_HUMID));
+            biomes_small.addAll(Support.getBiomes(BiomeTier.SMALL));
+        }
 
         RwgWccCompat.registerLandProfiles(
             biomes_snow,
