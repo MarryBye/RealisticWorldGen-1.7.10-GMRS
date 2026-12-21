@@ -44,7 +44,7 @@ dependencies {
     // published GitHub release, so the RWG client always tests the current workspace.
     runtimeOnlyNonPublishable(ownMod("AquaAcrobatics-1.7.10-GMRS", "1.6.1"))
     runtimeOnlyNonPublishable(ownMod("Snowfall-1.7.10-GMRS", "1.4.1"))
-    runtimeOnlyNonPublishable(ownMod("Neorism-1.7.10-GMRS", "0.11.1"))
+    runtimeOnlyNonPublishable(ownMod("Neorism-1.7.10-GMRS", "0.13.0"))
 
     // Optional Immersive Cavegen in the dev test client so cave compatibility can be tested without bundling it.
     // RWG only reaches it through reflection at runtime; it is never a compile or published dependency.
